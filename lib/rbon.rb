@@ -3,7 +3,7 @@
 require 'stringio'
 # :reek:IrresponsibleModule
 module RBON
-  VERSION = '0.2.221217'
+  VERSION = '0.2.261216'
   require 'rbon/dump'
   require 'rbon/load'
 
