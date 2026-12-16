@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# wile: os `ruby`
 # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
 # rubocop:disable Style/NestedParenthesizedCalls
 
