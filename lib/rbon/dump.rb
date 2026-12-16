@@ -9,7 +9,7 @@ module RBON
     class Error < StandardError
     end
 
-    KEY_PATTERN = /\A\w+[?!]?\z/
+    KEY_PATTERN = /\A[A-Za-z_]\w*[?!]?\z/
 
     def initialize(tab: '  ')
       @tab = tab

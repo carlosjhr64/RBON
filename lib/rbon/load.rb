@@ -11,7 +11,7 @@ module RBON
     end
 
     PATTERNS = {
-      key: /\A(\w+[?!]?):\s*(.*)\z/,
+      key: /\A([A-Za-z_]\w*[?!]?):\s*(.*)\z/,
       string: /\A"((?:[^"\\]|\\.)*)",?\z/,
       strings: /\A"((?:[^"\\]|\\.)*)"\s*\+\z/,
       close_array: /\A\],?\z/,
@@ -127,7 +127,7 @@ module RBON
     PATTERNS = {
       integer: /\A-?\d+,?\z/,
       float: /\A-?\d+\.\d+(?:[eE][+-]?\d+)?,?\z/,
-      symbol: /\A:(\w+[?!]?),?\z/,
+      symbol: /\A:([A-Za-z_]\w*[?!]?),?\z/,
       string: /\A"((?:[^"\\]|\\.)*)",?\z/,
       empty_array: /\A\[\],?\z/,
       empty_hash: /\A\{\},?\z/
