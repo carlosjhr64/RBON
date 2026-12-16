@@ -1,0 +1,38 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'stringio'
+require_relative 'test_helper'
+require 'rbon'
+
+# Unit tests for the top-level RBON module.
+class TestUtRBON < Test::Unit::TestCase
+  include TestModule
+
+  def test_coverage
+    coverage(RBON)
+  end
+
+  def test_version
+    assert_match(/\A\d+\.\d+\.\d+\z/, RBON::VERSION)
+    assert_predicate RBON::VERSION, :frozen?
+  end
+
+  def test_class_dump
+    assert_equal "42\n", RBON.dump(42)
+    io = StringIO.new
+    assert_equal "42\n", RBON.dump(42, io: io)
+    assert_equal "42\n", io.string
+  end
+
+  def test_class_load
+    rbon = "{\n  key: [\n    1,\n    true,\n    nil\n  ]\n}\n"
+    assert_equal({ key: [1, true, nil] }, RBON.load(rbon))
+    assert_equal 42, RBON.load(StringIO.new("42\n"))
+  end
+
+  def test_round_trip
+    data = { name: 'RBON', nums: [-1, 0, 2.5], flags: [true, false, nil] }
+    assert_equal data, RBON.load(RBON.dump(data))
+  end
+end

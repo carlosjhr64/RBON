@@ -1,0 +1,88 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'stringio'
+require 'tempfile'
+require_relative 'test_helper'
+require 'rbon'
+
+# Unit tests for RBON::Load.
+class TestUtLoad < Test::Unit::TestCase
+  include TestModule
+
+  def setup
+    @loader = RBON::Load.new
+  end
+
+  def test_coverage
+    coverage(RBON::Load)
+  end
+
+  def test_load_scalars
+    assert_nil @loader.load("nil\n")
+    assert_equal true, @loader.load("true\n")
+    assert_equal false, @loader.load("false\n")
+    assert_equal(-42, @loader.load("-42\n"))
+    assert_equal 1.5e-6, @loader.load("1.5e-6\n")
+    assert_equal :yes!, @loader.load(":yes!\n")
+  end
+
+  def test_load_escapes_and_multiline
+    samples = [
+      '', '\\n', '\\\\n', "\#{foo}", "a\rb\tc\nd",
+      '"q" \\ slash', "snow \u2603", "hi \u{1F600}", 'foo\\', "\u0000"
+    ]
+    samples.each do |str|
+      assert_equal str, @loader.load(RBON.dump(str))
+    end
+  end
+
+  def test_load_containers_and_whitespace
+    text = [
+      '', '# header', '', '{', '  # mid', '  a: [',
+      '    1,', '  ],', '  b: {},', '  c: []', '}', ''
+    ].join("\r\n")
+    assert_equal({ a: [1], b: {}, c: [] }, @loader.load(text))
+  end
+
+  def test_load_io_sources_and_empty
+    assert_nil @loader.load('')
+    assert_equal [1], @loader.load(StringIO.new("[\n  1\n]\n"))
+    Tempfile.create('rbon_load') do |file|
+      file.write("42\n")
+      file.rewind
+      assert_equal 42, @loader.load(file)
+    end
+  end
+
+  def test_load_type_error
+    assert_raise(TypeError) { @loader.load(123) }
+    assert_raise(TypeError) { @loader.load(nil) }
+  end
+
+  def test_load_reuse_after_error
+    assert_raise(RBON::Load::Error) { @loader.load("[\n1") }
+    assert_equal 7, @loader.load("7\n")
+  end
+
+  def test_load_malformed_containers
+    ["[\n1", "{\na: 1", "[\n}", "{\n123\n}", "[\na: 1\n]", 'a: 1'].each do |bad|
+      assert_raise(RBON::Load::Error) { @loader.load(bad) }
+    end
+  end
+
+  def test_load_malformed_tokens
+    ['"a" +', "1\n2", '"a" "b"', 'foo:', 'bogus', ']'].each do |bad|
+      assert_raise(RBON::Load::Error) { @loader.load(bad) }
+    end
+  end
+
+  def test_load_hex_escape
+    assert_equal "A\x1F", @loader.load('"\\x41\\x1F"')
+  end
+
+  def test_load_digit_leading_symbol_rejected
+    assert_raise(RBON::Load::Error) { @loader.load(':123') }
+    assert_raise(RBON::Load::Error) { @loader.load("{\n  123: 1\n}") }
+  end
+end
