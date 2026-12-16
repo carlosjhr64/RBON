@@ -1,7 +1,7 @@
 Gem::Specification.new do |s|
 
   s.name     = 'rbon'
-  s.version  = '0.2.261216'
+  s.version  = '1.0.261216'
 
   s.homepage = 'https://github.com/carlosjhr64/rbon'
 
