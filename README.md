@@ -6,6 +6,7 @@
 
 ## INSTALL:
 
+* Required Ruby version: `>= 4.0`
 ```shell
 $ gem install rbon
 ```
@@ -68,7 +69,7 @@ ITEMS == RBON.load(dump) #=> true
 
 ## LICENSE:
 
-Copyright 2023 CarlosJHR64
+Copyright 2026 CarlosJHR64
 
 Permission is hereby granted, free of charge,
 to any person obtaining a copy of this software and
