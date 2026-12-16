@@ -4,8 +4,8 @@ require 'stringio'
 # :reek:IrresponsibleModule
 module RBON
   VERSION = '0.2.261216'
-  require 'rbon/dump'
-  require 'rbon/load'
+  require_relative 'rbon/dump'
+  require_relative 'rbon/load'
 
   # For simple String => Items conversions
   def self.load(...)
@@ -17,6 +17,4 @@ module RBON
     Dump.new.dump(...)
   end
 end
-# Requires:
-# `ruby`
 # rubocop:enable Style/FrozenStringLiteralComment, Style/MutableConstant

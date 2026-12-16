@@ -80,6 +80,7 @@ raise
 readlines
 reject
 require
+require_relative
 respond_to
 shift
 split
