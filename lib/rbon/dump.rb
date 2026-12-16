@@ -1,112 +1,129 @@
-# rubocop:disable Style/FrozenStringLiteralComment
-# rubocop:disable Layout/ArgumentAlignment, Layout/EmptyLineAfterGuardClause
-# rubocop:disable Layout/IndentationWidth, Layout/SpaceAfterColon
-# rubocop:disable Layout/SpaceAfterComma, Layout/SpaceAroundOperators
-# rubocop:disable Layout/SpaceBeforeBlockBraces, Layout/SpaceInsideBlockBraces
-# rubocop:disable Metrics/AbcSize, Metrics/MethodLength
-# rubocop:disable Style/Alias, Style/AndOr, Style/ItBlockParameter
-# rubocop:disable Style/MultilineTernaryOperator, Style/ParallelAssignment
-# rubocop:disable Style/SlicingWithRange, Style/StringConcatenation
-# rubocop:disable Style/SymbolProc, Style/TernaryParentheses
+# frozen_string_literal: true
+
+require 'stringio'
 
 module RBON
-# :reek:IrresponsibleModule
-class Dump
-  # :reek:IrresponsibleModule
-  class Error < StandardError
-  end
-
-  def initialize(tab:'  ')
-    @tab, @io = tab, nil
-  end
-
-  # :reek:ManualDispatch
-  def dump(object, io:StringIO.new)
-    @io = io
-    traverse(object,'')
-    @io.print "\n"
-    @io.respond_to?(:string)? @io.string : nil
-  end
-  alias :pretty_generate :dump
-
-  private
-
-  def traverse(object, indent)
-    case object
-    when Hash
-      hash(object, indent)
-    when Array
-      array(object, indent)
-    when Symbol, String, Integer, Float, NilClass, TrueClass, FalseClass
-      item(object, indent)
-    else
-      raise RBON::Dump::Error,
-      "Unsupported class #{object.class}: #{object.inspect}"
+  # Serializes RBON Items into valid, human-readable Ruby syntax.
+  class Dump
+    # Raised when an unsupported value, invalid key, or cycle is encountered.
+    class Error < StandardError
     end
-  end
 
-  # :reek:FeatureEnvy
-  def item(item, indent)
-    case item
-    when String
-      @io.print (item=='')?
-        '""' : item.lines.map{_1.inspect}.join(" +\n"+indent)
-    else
-      @io.print item.inspect
+    KEY_PATTERN = /\A\w+[?!]?\z/
+
+    def initialize(tab: '  ')
+      @tab = tab
+      @io = nil
+      @ancestors = Set.new
     end
-  end
 
-  # :reek:DuplicateMethodCall
-  # :reek:TooManyStatements
-  def array(array, indent)
-    if array.empty?
-      @io.print '[]'
-    else
-      @io.print "[\n"+indent+@tab
-      traverse(array[0], indent+@tab)
-      array[1..-1].each do |object|
-        @io.print ",\n"+indent+@tab
-        traverse(object, indent+@tab)
+    # Dumps object to io, returning the String for StringIO or nil otherwise.
+    def dump(object, io: StringIO.new)
+      @io = io
+      traverse(object, '')
+      @io.print("\n")
+      io.is_a?(StringIO) ? io.string : nil
+    ensure
+      reset
+    end
+    alias pretty_generate dump
+
+    private
+
+    def reset
+      @ancestors.clear
+      @io = nil
+    end
+
+    def guard_cycle(object)
+      id = object.object_id
+      raise Error, 'Circular reference detected' unless @ancestors.add?(id)
+
+      begin
+        yield
+      ensure
+        @ancestors.delete(id)
       end
-      @io.print "\n"+indent+']'
     end
-  end
 
-  # :reek:DuplicateMethodCall
-  # :reek:TooManyStatements
-  def hash(hash, indent)
-    if hash.empty?
-      @io.print '{}'
-    else
-      @io.print "{\n"+indent+@tab
-      array = hash.to_a
-      key_object(*array[0], indent+@tab)
-      array[1..-1].each do |key,object|
-        @io.print ",\n"+indent+@tab
-        key_object(key,object, indent+@tab)
+    def dump_string(string, indent)
+      text = string.lines.map(&:inspect).join(" +\n#{indent}")
+      @io.print(text.empty? ? '""' : text)
+    end
+
+    def dump_array(array, indent)
+      return @io.print('[]') if array.empty?
+
+      guard_cycle(array) do
+        dump_block(array, indent, '[]') { traverse(it, "#{indent}#{@tab}") }
       end
-      @io.print "\n"+indent+'}'
     end
-  end
 
-  # :reek:FeatureEnvy
-  def key_object(key, object, indent)
-    unless key.is_a?(Symbol) and key.match?('^\w+[?!]?$')
-      raise RBON::Dump::Error, "Bad Key #{key.class}: #{key.inspect}"
+    def traverse(object, indent)
+      case object
+      when Hash then dump_hash(object, indent)
+      when Array then dump_array(object, indent)
+      when String then dump_string(object, indent)
+      else dump_scalar(object)
+      end
     end
-    @io.print "#{key}: "
-    traverse(object, indent)
+
+    def dump_hash(hash, indent)
+      return @io.print('{}') if hash.empty?
+
+      guard_cycle(hash) do
+        dump_block(hash, indent, '{}') do |key, value|
+          dump_pair(key, value, "#{indent}#{@tab}")
+        end
+      end
+    end
+
+    def dump_block(items, indent, delimiters)
+      child_indent = "#{indent}#{@tab}"
+      @io.print("#{delimiters[0]}\n")
+      dump_entries(items, child_indent) { yield(it) }
+      @io.print("\n#{indent}#{delimiters[1]}")
+    end
+
+    def dump_pair(key, value, indent)
+      validate_key(key, 'Key')
+      @io.print("#{key}: ")
+      traverse(value, indent)
+    end
+
+    def dump_entries(items, indent)
+      items.each_with_index do |entry, index|
+        @io.print(index.zero? ? indent : ",\n#{indent}")
+        yield(entry)
+      end
+    end
+
+    # :reek:FeatureEnvy
+    def validate_key(key, label)
+      return if key.is_a?(Symbol) && KEY_PATTERN.match?(key)
+
+      raise Error, "Bad #{label} #{key.class}: #{key.inspect}"
+    end
+
+    def dump_scalar(object)
+      text = object.inspect
+      case object
+      when Symbol then dump_symbol(object, text)
+      when Float then dump_float(object, text)
+      when Integer, NilClass, TrueClass, FalseClass then @io.print(text)
+      else raise Error, "Unsupported class #{object.class}: #{text}"
+      end
+    end
+
+    def dump_symbol(symbol, text)
+      validate_key(symbol, 'Symbol')
+      @io.print(text)
+    end
+
+    def dump_float(float, text)
+      raise Error, "Non-finite Float: #{text}" unless float.finite?
+
+      @io.print(text)
+    end
   end
 end
-end
-
-# rubocop:enable Style/FrozenStringLiteralComment
-# rubocop:enable Layout/ArgumentAlignment, Layout/EmptyLineAfterGuardClause
-# rubocop:enable Layout/IndentationWidth, Layout/SpaceAfterColon
-# rubocop:enable Layout/SpaceAfterComma, Layout/SpaceAroundOperators
-# rubocop:enable Layout/SpaceBeforeBlockBraces, Layout/SpaceInsideBlockBraces
-# rubocop:enable Metrics/AbcSize, Metrics/MethodLength
-# rubocop:enable Style/Alias, Style/AndOr, Style/ItBlockParameter
-# rubocop:enable Style/MultilineTernaryOperator, Style/ParallelAssignment
-# rubocop:enable Style/SlicingWithRange, Style/StringConcatenation
-# rubocop:enable Style/SymbolProc, Style/TernaryParentheses
