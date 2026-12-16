@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+# rubocop:disable Style/NestedParenthesizedCalls
+
 require 'test/unit'
 require 'rbon'
 
@@ -29,3 +32,6 @@ class TestToMinimal < Test::Unit::TestCase
     assert_equal config0, RBON.load(File.read './test/config2b.rbon')
   end
 end
+
+# rubocop:enable Metrics/AbcSize, Metrics/MethodLength
+# rubocop:enable Style/NestedParenthesizedCalls

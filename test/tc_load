@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+# rubocop:disable Style/RedundantFileExtensionInRequire, Style/StringLiterals
+
 require 'test/unit'
 
 require 'rbon'
@@ -45,3 +48,6 @@ class TestLoad < Test::Unit::TestCase
     assert_equal true,  RBON.load(RBON.dump(true))
   end
 end
+
+# rubocop:enable Metrics/AbcSize, Metrics/MethodLength
+# rubocop:enable Style/RedundantFileExtensionInRequire, Style/StringLiterals

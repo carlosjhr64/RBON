@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# rubocop:disable Layout/SpaceAfterColon, Metrics/MethodLength
+# rubocop:disable Style/RedundantFileExtensionInRequire
+
 require 'test/unit'
 
 require 'rbon'
@@ -25,3 +28,6 @@ class TestIO < Test::Unit::TestCase
     File.unlink dumpfile
   end
 end
+
+# rubocop:enable Layout/SpaceAfterColon, Metrics/MethodLength
+# rubocop:enable Style/RedundantFileExtensionInRequire

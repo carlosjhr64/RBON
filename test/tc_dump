@@ -1,6 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# rubocop:disable Metrics/AbcSize, Metrics/ClassLength, Metrics/MethodLength
+# rubocop:disable Security/Eval, Style/BarePercentLiterals
+# rubocop:disable Style/RedundantFileExtensionInRequire
+
 require 'test/unit'
 
 require 'rbon'
@@ -136,3 +140,7 @@ class TestDump < Test::Unit::TestCase
     assert_equal :Four, config[1][:l][:f]
   end
 end
+
+# rubocop:enable Metrics/AbcSize, Metrics/ClassLength, Metrics/MethodLength
+# rubocop:enable Security/Eval, Style/BarePercentLiterals
+# rubocop:enable Style/RedundantFileExtensionInRequire

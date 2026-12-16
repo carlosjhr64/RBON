@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# rubocop:disable Metrics/MethodLength, Style/SpecialGlobalVars
+# rubocop:disable Style/StderrPuts, Style/YAMLFileRead
+
 require 'test/unit'
 require 'yaml'
 
@@ -24,3 +27,6 @@ class TestYAMLs < Test::Unit::TestCase
     end
   end
 end
+
+# rubocop:enable Metrics/MethodLength, Style/SpecialGlobalVars
+# rubocop:enable Style/StderrPuts, Style/YAMLFileRead

@@ -1,3 +1,8 @@
+# rubocop:disable Style/FrozenStringLiteralComment
+# rubocop:disable Layout/SpaceAfterComma, Layout/SpaceInsideArrayLiteralBrackets
+# rubocop:disable Style/MutableConstant, Style/StringLiterals
+# rubocop:disable Style/TrailingCommaInHashLiteral
+
 A = nil
 B = 0
 C = 1.0
@@ -29,3 +34,8 @@ M = {
 }
 
 N = [ L, M, F]
+
+# rubocop:enable Style/FrozenStringLiteralComment
+# rubocop:enable Layout/SpaceAfterComma, Layout/SpaceInsideArrayLiteralBrackets
+# rubocop:enable Style/MutableConstant, Style/StringLiterals
+# rubocop:enable Style/TrailingCommaInHashLiteral
