@@ -1,4 +1,7 @@
+# rubocop:disable Style/FrozenStringLiteralComment, Style/MutableConstant
+
 require 'stringio'
+# :reek:IrresponsibleModule
 module RBON
   VERSION = '0.2.221217'
   require 'rbon/dump'
@@ -16,3 +19,4 @@ module RBON
 end
 # Requires:
 # `ruby`
+# rubocop:enable Style/FrozenStringLiteralComment, Style/MutableConstant

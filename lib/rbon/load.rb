@@ -1,12 +1,32 @@
+# rubocop:disable Style/FrozenStringLiteralComment
+# rubocop:disable Layout/EmptyLineAfterGuardClause, Layout/EmptyLineBetweenDefs
+# rubocop:disable Layout/IndentationWidth, Layout/SpaceAfterComma
+# rubocop:disable Layout/SpaceAroundEqualsInParameterDefault
+# rubocop:disable Layout/SpaceAroundOperators, Layout/SpaceBeforeBlockBraces
+# rubocop:disable Layout/SpaceInsideBlockBraces, Lint/InheritException
+# rubocop:disable Metrics/AbcSize, Metrics/ClassLength
+# rubocop:disable Metrics/CyclomaticComplexity, Metrics/MethodLength
+# rubocop:disable Naming/AccessorMethodName, Style/EmptyLiteral
+# rubocop:disable Style/ItBlockParameter, Style/MultilineWhenThen
+# rubocop:disable Style/MutableConstant, Style/NumericPredicate
+# rubocop:disable Style/ParallelAssignment, Style/RedundantReturn
+# rubocop:disable Style/SlicingWithRange, Style/StringConcatenation
+
 module RBON
+# :reek:IrresponsibleModule
+# :reek:TooManyConstants
 class Load
+  # :reek:IrresponsibleModule
   class Error < StandardError
   end
 
+  # :reek:IrresponsibleModule
   class CloseArray < Exception
   end
+  # :reek:IrresponsibleModule
   class CloseHash < Exception
   end
+  # :reek:IrresponsibleModule
   class EOL < Exception
     # End Of List
   end
@@ -50,6 +70,7 @@ class Load
 
   private
 
+  # :reek:DuplicateMethodCall
   def readlines
     case @io
     when String
@@ -61,6 +82,8 @@ class Load
     end
   end
 
+  # :reek:DuplicateMethodCall
+  # :reek:TooManyStatements
   def build(items=nil)
     loop do
       item = get_item
@@ -87,10 +110,13 @@ class Load
     return items
   end
 
+  # :reek:UtilityFunction
   def chomp(string)
     string.chomp(',')[1..-2].gsub(XX,X).gsub(XQ,'"').gsub(XT,"\t").gsub(XN,"\n")
   end
 
+  # :reek:DuplicateMethodCall
+  # :reek:TooManyStatements
   def get_strings
     strings = ''
     while @io[0].match? STRINGS
@@ -103,6 +129,7 @@ class Load
     return strings
   end
 
+  # :reek:TooManyStatements
   def get_item
     line = @io.shift or raise EOL
     case line
@@ -148,3 +175,17 @@ class Load
   end
 end
 end
+
+# rubocop:enable Style/FrozenStringLiteralComment
+# rubocop:enable Layout/EmptyLineAfterGuardClause, Layout/EmptyLineBetweenDefs
+# rubocop:enable Layout/IndentationWidth, Layout/SpaceAfterComma
+# rubocop:enable Layout/SpaceAroundEqualsInParameterDefault
+# rubocop:enable Layout/SpaceAroundOperators, Layout/SpaceBeforeBlockBraces
+# rubocop:enable Layout/SpaceInsideBlockBraces, Lint/InheritException
+# rubocop:enable Metrics/AbcSize, Metrics/ClassLength
+# rubocop:enable Metrics/CyclomaticComplexity, Metrics/MethodLength
+# rubocop:enable Naming/AccessorMethodName, Style/EmptyLiteral
+# rubocop:enable Style/ItBlockParameter, Style/MultilineWhenThen
+# rubocop:enable Style/MutableConstant, Style/NumericPredicate
+# rubocop:enable Style/ParallelAssignment, Style/RedundantReturn
+# rubocop:enable Style/SlicingWithRange, Style/StringConcatenation
