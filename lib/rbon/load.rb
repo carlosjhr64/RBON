@@ -1,191 +1,197 @@
-# rubocop:disable Style/FrozenStringLiteralComment
-# rubocop:disable Layout/EmptyLineAfterGuardClause, Layout/EmptyLineBetweenDefs
-# rubocop:disable Layout/IndentationWidth, Layout/SpaceAfterComma
-# rubocop:disable Layout/SpaceAroundEqualsInParameterDefault
-# rubocop:disable Layout/SpaceAroundOperators, Layout/SpaceBeforeBlockBraces
-# rubocop:disable Layout/SpaceInsideBlockBraces, Lint/InheritException
-# rubocop:disable Metrics/AbcSize, Metrics/ClassLength
-# rubocop:disable Metrics/CyclomaticComplexity, Metrics/MethodLength
-# rubocop:disable Naming/AccessorMethodName, Style/EmptyLiteral
-# rubocop:disable Style/ItBlockParameter, Style/MultilineWhenThen
-# rubocop:disable Style/MutableConstant, Style/NumericPredicate
-# rubocop:disable Style/ParallelAssignment, Style/RedundantReturn
-# rubocop:disable Style/SlicingWithRange, Style/StringConcatenation
+# frozen_string_literal: true
 
+require 'stringio'
+
+# RBON (Ruby Object Notation) loader.
 module RBON
-# :reek:IrresponsibleModule
-# :reek:TooManyConstants
-class Load
-  # :reek:IrresponsibleModule
-  class Error < StandardError
-  end
-
-  # :reek:IrresponsibleModule
-  class CloseArray < Exception
-  end
-  # :reek:IrresponsibleModule
-  class CloseHash < Exception
-  end
-  # :reek:IrresponsibleModule
-  class EOL < Exception
-    # End Of List
-  end
-
-  X = '\\'
-  XX = X+X
-  XQ = X+'"'
-  XN = X+'n'
-  XT = X+'t'
-
-  NILS   = /^nil,?$/
-  FALSES = /^false,?$/
-  TRUES  = /^true,?$/
-
-  INTEGER = /^\d+,?$/
-  FLOAT   = /^\d+\.\d+,?$/
-
-  KEY    = /^\w+[?!]?:/
-  SYMBOL = /^:\w+[?!]?,?$/
-
-  STRING  = /^".*",?$/
-  STRINGS = /^".*"\s*[+]$/
-
-  EMPTY_ARRAY = /^\[\],?$/
-  OPEN_ARRAY  = '['
-  CLOSE_ARRAY = /^\],?$/
-
-  EMPTY_HASH = /^\{\},?$/
-  OPEN_HASH  = '{'
-  CLOSE_HASH = /^\},?$/
-
-  def initialize
-    @opened, @io = 0, nil
-  end
-
-  def load(io)
-    @io = io
-    readlines
-    build
-  end
-
-  private
-
-  # :reek:DuplicateMethodCall
-  def readlines
-    case @io
-    when String
-      @io = @io.lines.map(&:strip).reject{_1.start_with? '#'}
-    when IO
-      @io = @io.readlines.map(&:strip).reject{_1.start_with? '#'}
-    else
-      raise TypeError, "RBON#load: Need IO or String, got #{@io.class}."
+  # Deserializes RBON text from a String or IO without using eval.
+  class Load
+    # Raised when RBON input contains invalid syntax or unexpected tokens.
+    class Error < StandardError
     end
-  end
 
-  # :reek:DuplicateMethodCall
-  # :reek:TooManyStatements
-  def build(items=nil)
-    loop do
-      item = get_item
-      case items
-      when NilClass
-        items = item
-      when Array
-        items.push item
-      when Hash
-        items[item[0]]=item[1]
-      else
-        raise RBON::Load::Error
+    PATTERNS = {
+      key: /\A(\w+[?!]?):\s*(.*)\z/,
+      string: /\A"((?:[^"\\]|\\.)*)",?\z/,
+      strings: /\A"((?:[^"\\]|\\.)*)"\s*\+\z/,
+      close_array: /\A\],?\z/,
+      close_hash: /\A\},?\z/
+    }.freeze
+
+    def initialize
+      @lines = nil
+    end
+
+    # Loads RBON Items from a String, IO, or StringIO.
+    def load(io)
+      @lines = read_lines(io)
+      return nil if @lines.empty?
+
+      parse_root
+    ensure
+      @lines = nil
+    end
+
+    private
+
+    def read_lines(io)
+      raw = case io
+            when String then io.lines
+            when IO, StringIO then io.readlines
+            else raise TypeError, "Need IO or String, got #{io.class}."
+            end
+      raw.map(&:strip).reject { it.empty? || it.start_with?('#') }
+    end
+
+    def parse_root
+      value = parse_value
+      raise Error, "Unexpected line: '#{@lines.first}'" unless @lines.empty?
+
+      value
+    end
+
+    def closing?(pattern, message)
+      line = @lines.first || raise(Error, message)
+      pattern.match?(line)
+    end
+
+    def parse_value
+      parse_line(@lines.shift || raise(Error, 'Unexpected end of input'))
+    end
+
+    def parse_array
+      array = []
+      until closing?(PATTERNS[:close_array], 'Unclosed array')
+        array << parse_value
+      end
+      @lines.shift
+      array
+    end
+
+    def parse_hash
+      hash = {}
+      until closing?(PATTERNS[:close_hash], 'Unclosed hash')
+        key, value = parse_pair
+        hash[key] = value
+      end
+      @lines.shift
+      hash
+    end
+
+    def parse_line(line)
+      case line
+      when '[' then parse_array
+      when '{' then parse_hash
+      when PATTERNS[:strings] then parse_strings(Regexp.last_match(1))
+      else Scalar.parse(line)
       end
     end
-    # Loop never breaks out... must be rescued below
-  rescue CloseArray
-    raise RBON::Load::Error unless items.is_a? Array
-    return items
-  rescue CloseHash
-    raise RBON::Load::Error unless items.is_a? Hash
-    return items
-  rescue EOL
-    raise RBON::Load::Error unless @opened == 0
-    return items
-  end
 
-  # :reek:UtilityFunction
-  def chomp(string)
-    string.chomp(',')[1..-2].gsub(XX,X).gsub(XQ,'"').gsub(XT,"\t").gsub(XN,"\n")
-  end
+    def parse_pair
+      line = @lines.shift
+      key, rest = PATTERNS[:key].match(line)&.captures
+      raise Error, "Expected key-value pair: '#{line}'" unless key
+      raise Error, "Missing value for key '#{key}'" if rest.empty?
 
-  # :reek:DuplicateMethodCall
-  # :reek:TooManyStatements
-  def get_strings
-    strings = ''
-    while @io[0].match? STRINGS
-      string = @io.shift
-      strings << chomp(string.sub(/\s*[+]$/,''))
+      [key.to_sym, parse_line(rest)]
     end
-    string = @io.shift
-    raise RBON::Load::Error unless string.match? STRING
-    strings << chomp(string)
-    return strings
-  end
 
-  # :reek:TooManyStatements
-  def get_item
-    line = @io.shift or raise EOL
-    case line
-    when NILS
-      nil
-    when FALSES
-      false
-    when TRUES
-      true
-    when INTEGER
-      line.to_i
-    when FLOAT
-      line.to_f
-    when KEY
-      key, string = line.split(/:\s*/,2)
-      @io.unshift string
-      item = get_item
-      [key.to_sym, item]
-    when SYMBOL
-      then line[1..-1].chomp(',').to_sym
-    when STRING
-      chomp(line)
-    when STRINGS
-      @io.unshift line
-      get_strings
-    when EMPTY_ARRAY then []
-    when OPEN_ARRAY
-      @opened += 1
-      build(Array.new)
-    when CLOSE_ARRAY
-      @opened -= 1
-      raise CloseArray
-    when EMPTY_HASH then {}
-    when OPEN_HASH
-      @opened += 1
-      build(Hash.new)
-    when CLOSE_HASH
-      @opened -= 1
-      raise CloseHash
-    else
-      raise RBON::Load::Error, "Unsupported Item: '#{line}'"
+    def parse_strings(first)
+      parts = [Scalar.unescape(first)]
+      while (match = PATTERNS[:strings].match(@lines.first.to_s))
+        @lines.shift
+        parts << Scalar.unescape(match[1])
+      end
+      parts << parse_final_string
+      parts.join
+    end
+
+    def parse_final_string
+      line = @lines.shift
+      match = line && PATTERNS[:string].match(line)
+      raise Error, "Unterminated string: '#{line}'" unless match
+
+      Scalar.unescape(match[1])
     end
   end
-end
-end
 
-# rubocop:enable Style/FrozenStringLiteralComment
-# rubocop:enable Layout/EmptyLineAfterGuardClause, Layout/EmptyLineBetweenDefs
-# rubocop:enable Layout/IndentationWidth, Layout/SpaceAfterComma
-# rubocop:enable Layout/SpaceAroundEqualsInParameterDefault
-# rubocop:enable Layout/SpaceAroundOperators, Layout/SpaceBeforeBlockBraces
-# rubocop:enable Layout/SpaceInsideBlockBraces, Lint/InheritException
-# rubocop:enable Metrics/AbcSize, Metrics/ClassLength
-# rubocop:enable Metrics/CyclomaticComplexity, Metrics/MethodLength
-# rubocop:enable Naming/AccessorMethodName, Style/EmptyLiteral
-# rubocop:enable Style/ItBlockParameter, Style/MultilineWhenThen
-# rubocop:enable Style/MutableConstant, Style/NumericPredicate
-# rubocop:enable Style/ParallelAssignment, Style/RedundantReturn
-# rubocop:enable Style/SlicingWithRange, Style/StringConcatenation
+  # Parses single-line scalar RBON tokens and unescapes Ruby string bodies.
+  # rubocop:disable-next Style/ClassAndModuleChildren
+  module Load::Scalar
+    LITERALS = {
+      'nil' => nil, 'nil,' => nil,
+      'false' => false, 'false,' => false,
+      'true' => true, 'true,' => true
+    }.freeze
+
+    PATTERNS = {
+      integer: /\A-?\d+,?\z/,
+      float: /\A-?\d+\.\d+(?:[eE][+-]?\d+)?,?\z/,
+      symbol: /\A:(\w+[?!]?),?\z/,
+      string: /\A"((?:[^"\\]|\\.)*)",?\z/,
+      empty_array: /\A\[\],?\z/,
+      empty_hash: /\A\{\},?\z/
+    }.freeze
+
+    ESCAPES = {
+      '\\' => '\\', '"' => '"', "'" => "'", '#' => '#',
+      'a' => "\a", 'b' => "\b", 'e' => "\e", 'f' => "\f",
+      'n' => "\n", 'r' => "\r", 's' => ' ', 't' => "\t", 'v' => "\v"
+    }.freeze
+
+    ESCAPE_PATTERN = /
+      \\(?:
+        (#{Regexp.union(ESCAPES.keys)}) |
+        x([0-9a-fA-F]{2}) |
+        u([0-9a-fA-F]{4}) |
+        u\{([0-9a-fA-F\s]+)\}
+      )
+    /x
+
+    # Parses a single-line scalar token or raises Load::Error.
+    def self.parse(line)
+      return LITERALS[line] if LITERALS.key?(line)
+      return [] if PATTERNS[:empty_array].match?(line)
+      return {} if PATTERNS[:empty_hash].match?(line)
+
+      match_token(line)
+    end
+
+    # Unescapes Ruby double-quoted string escape sequences in one pass.
+    def self.unescape(body)
+      body.gsub(ESCAPE_PATTERN) { decode(Regexp.last_match) }
+    end
+
+    def self.match_token(line)
+      case line
+      when PATTERNS[:integer] then line.to_i
+      when PATTERNS[:float] then line.to_f
+      when PATTERNS[:symbol] then line[1..].chomp(',').to_sym
+      when PATTERNS[:string] then unescape(Regexp.last_match(1))
+      else raise Load::Error, "Unsupported Item: '#{line}'"
+      end
+    end
+    private_class_method :match_token
+
+    def self.decode(match)
+      char, byte, uchar, points = match.captures
+      return ESCAPES[char] if char
+
+      code = byte || uchar
+      code ? decode_codepoint(code) : decode_points(points)
+    end
+    private_class_method :decode
+
+    def self.decode_codepoint(hex)
+      hex.to_i(16).chr(Encoding::UTF_8)
+    end
+    private_class_method :decode_codepoint
+
+    def self.decode_points(points)
+      points.split.map { decode_codepoint(it) }.join
+    end
+    private_class_method :decode_points
+  end
+
+  Load.private_constant :Scalar
+end
