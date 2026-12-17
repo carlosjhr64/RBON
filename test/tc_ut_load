@@ -32,16 +32,12 @@ class TestUtLoad < Test::Unit::TestCase
       '', '\\n', '\\\\n', "\#{foo}", "a\rb\tc\nd",
       '"q" \\ slash', "snow \u2603", "hi \u{1F600}", 'foo\\', "\u0000"
     ]
-    samples.each do |str|
-      assert_equal str, @loader.load(RBON.dump(str))
-    end
+    samples.each { |str| assert_equal str, @loader.load(RBON.dump(str)) }
   end
 
   def test_load_containers_and_whitespace
-    text = [
-      '', '# header', '', '{', '  # mid', '  a: [',
-      '    1,', '  ],', '  b: {},', '  c: []', '}', ''
-    ].join("\r\n")
+    text = ['', '# header', '', '{', '  # mid', '  a: [',
+            '    1,', '  ],', '  b: {},', '  c: []', '}', ''].join("\r\n")
     assert_equal({ a: [1], b: {}, c: [] }, @loader.load("\uFEFF#{text}"))
   end
 
@@ -91,8 +87,11 @@ class TestUtLoad < Test::Unit::TestCase
 
   def test_load_float_overflow_rejected
     ['1.0e999', '-1.0e999', "#{'9' * 400}.0", 'Infinity', 'NaN'].each do |bad|
-      assert_raise(RBON::Load::Error) { @loader.load(bad) }
+      err = assert_raise(RBON::Load::Error) { @loader.load(bad) }
+      assert_operator err.message.length, :<=, 80
     end
+    err = assert_raise(RBON::Load::Error) { @loader.load("bad\e[31m") }
+    assert_includes err.message, '\\e'
   end
 
   def test_load_non_utf8_input_rejected

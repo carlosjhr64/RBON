@@ -16,6 +16,7 @@ Integer
 KEY_PATTERN
 LITERALS
 Load
+MAX_SNIPPET
 NilClass
 PATTERNS
 RBON
@@ -97,6 +98,7 @@ key
 keys
 label
 last_match
+length
 line
 lines
 load
@@ -138,6 +140,7 @@ reset
 rest
 shift
 size
+snippet
 split
 start_with
 store_pair

@@ -39,9 +39,9 @@ module RBON
 
     def parse_root
       value = parse_value
-      raise Error, "Unexpected line: '#{@lines.first}'" unless @lines.empty?
+      return value if @lines.empty?
 
-      value
+      raise Error, "Unexpected line: #{Scalar.snippet(@lines.first)}"
     end
 
     def closing?(pattern, message)
@@ -91,7 +91,7 @@ module RBON
 
     def store_pair(hash)
       key, value = parse_pair
-      raise Error, "Duplicate key: '#{key}'" if hash.key?(key)
+      raise Error, "Duplicate key: #{Scalar.snippet(key)}" if hash.key?(key)
 
       hash[key] = value
     end
@@ -99,8 +99,8 @@ module RBON
     def parse_pair
       line = @lines.shift
       key, rest = PATTERNS[:key].match(line)&.captures
-      raise Error, "Expected key-value pair: '#{line}'" unless key
-      raise Error, "Missing value for key '#{key}'" if rest.empty?
+      raise Error, "Expected key-value pair: #{Scalar.snippet(line)}" unless key
+      raise Error, "Missing value for key #{Scalar.snippet(key)}" if rest.empty?
 
       [key.to_sym, parse_line(rest)]
     end
@@ -124,7 +124,7 @@ module RBON
     def parse_final_string
       line = @lines.shift
       match = line && PATTERNS[:string].match(line)
-      raise Error, "Unterminated string: '#{line}'" unless match
+      raise Error, "Unterminated string: #{Scalar.snippet(line)}" unless match
 
       Scalar.unescape(match[1])
     end
@@ -133,6 +133,8 @@ module RBON
   # Parses single-line scalar RBON tokens and unescapes Ruby string bodies.
   # rubocop:disable-next Style/ClassAndModuleChildren
   module Load::Scalar
+    MAX_SNIPPET = 40
+
     LITERALS = {
       'nil' => nil, 'nil,' => nil,
       'false' => false, 'false,' => false,
@@ -163,6 +165,12 @@ module RBON
         .|\z
       )
     /x
+
+    # Truncates and escapes untrusted input for safe error messages.
+    def self.snippet(text)
+      str = text.to_s
+      (str.length > MAX_SNIPPET ? "#{str[0, MAX_SNIPPET]}..." : str).inspect
+    end
 
     # Reads, validates UTF-8 encoding, strips, and filters comments/blanks.
     def self.read_lines(io)
@@ -201,7 +209,7 @@ module RBON
       when PATTERNS[:float] then parse_float(line)
       when PATTERNS[:symbol] then line[1..].chomp(',').to_sym
       when PATTERNS[:string] then unescape(Regexp.last_match(1))
-      else raise Load::Error, "Unsupported Item: '#{line}'"
+      else raise Load::Error, "Unsupported Item: #{snippet(line)}"
       end
     end
     private_class_method :match_token
@@ -217,9 +225,9 @@ module RBON
 
     def self.parse_float(line)
       value = line.to_f
-      raise Load::Error, "Non-finite Float: '#{line}'" unless value.finite?
+      return value if value.finite?
 
-      value
+      raise Load::Error, "Non-finite Float: #{snippet(line)}"
     end
     private_class_method :parse_float
 
@@ -229,14 +237,14 @@ module RBON
       return decode_codepoint(byte || uchar) if byte || uchar
       return decode_points(points) if points
 
-      raise Load::Error, "Invalid escape sequence: '#{match[0]}'"
+      raise Load::Error, "Invalid escape sequence: #{snippet(match[0])}"
     end
     private_class_method :decode
 
     def self.decode_codepoint(hex)
       hex.to_i(16).chr(Encoding::UTF_8)
     rescue RangeError
-      raise Load::Error, "Invalid Unicode codepoint: '#{hex}'"
+      raise Load::Error, "Invalid Unicode codepoint: #{snippet(hex)}"
     end
     private_class_method :decode_codepoint
 
