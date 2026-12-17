@@ -10,9 +10,14 @@ module RBON
     end
 
     KEY_PATTERN = /\A[A-Za-z_]\w*[?!]?\z/
+    TAB_PATTERN = /\A[ \t]*\z/
     DEFAULT_MAX_DEPTH = 16
 
     def initialize(tab: '  ', max_depth: DEFAULT_MAX_DEPTH)
+      unless tab.is_a?(String) && TAB_PATTERN.match?(tab)
+        raise ArgumentError, "Invalid tab: #{tab.inspect}"
+      end
+
       @tab = tab
       @max_depth = max_depth
       @io = nil
@@ -58,11 +63,7 @@ module RBON
     end
 
     def dump_array(array, indent)
-      guard_cycle(array) do
-        return @io.print('[]') if array.empty?
-
-        dump_block(array, indent, '[]') { traverse(it, "#{indent}#{@tab}") }
-      end
+      dump_block(array, indent, '[]') { traverse(it, "#{indent}#{@tab}") }
     end
 
     def traverse(object, indent)
@@ -75,20 +76,17 @@ module RBON
     end
 
     def dump_hash(hash, indent)
-      guard_cycle(hash) do
-        return @io.print('{}') if hash.empty?
-
-        dump_block(hash, indent, '{}') do |key, value|
-          dump_pair(key, value, "#{indent}#{@tab}")
-        end
-      end
+      dump_block(hash, indent, '{}') { dump_pair(*it, "#{indent}#{@tab}") }
     end
 
-    def dump_block(items, indent, delimiters)
-      child_indent = "#{indent}#{@tab}"
-      @io.print("#{delimiters[0]}\n")
-      dump_entries(items, child_indent) { yield(it) }
-      @io.print("\n#{indent}#{delimiters[1]}")
+    def dump_block(items, indent, delimiters, &)
+      guard_cycle(items) do
+        return @io.print(delimiters) if items.empty?
+
+        @io.print("#{delimiters[0]}\n")
+        dump_entries(items, "#{indent}#{@tab}", &)
+        @io.print("\n#{indent}#{delimiters[1]}")
+      end
     end
 
     def dump_pair(key, value, indent)

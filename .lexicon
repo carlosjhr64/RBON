@@ -1,4 +1,5 @@
 0
+ArgumentError
 Array
 DEFAULT_MAX_DEPTH
 Dump
@@ -27,6 +28,7 @@ StandardError
 String
 StringIO
 Symbol
+TAB_PATTERN
 TrueClass
 TypeError
 UTF_8
@@ -40,7 +42,6 @@ byte
 captures
 char
 check_encoding
-child_indent
 chomp
 chr
 class
