@@ -110,24 +110,24 @@ module RBON
     end
 
     def dump_scalar(object)
-      text = object.inspect
       case object
-      when Symbol then dump_symbol(object, text)
-      when Float then dump_float(object, text)
-      when Integer, NilClass, TrueClass, FalseClass then @io.print(text)
-      else raise Error, "Unsupported class #{object.class}: #{text}"
+      when Symbol then dump_symbol(object)
+      when Float then dump_float(object)
+      when Integer, NilClass, TrueClass, FalseClass
+        @io.print(object.inspect)
+      else raise Error, "Unsupported class #{object.class}"
       end
     end
 
-    def dump_symbol(symbol, text)
+    def dump_symbol(symbol)
       validate_key(symbol, 'Symbol')
-      @io.print(text)
+      @io.print(symbol.inspect)
     end
 
-    def dump_float(float, text)
-      raise Error, "Non-finite Float: #{text}" unless float.finite?
+    def dump_float(float)
+      raise Error, "Non-finite Float: #{float}" unless float.finite?
 
-      @io.print(text)
+      @io.print(float.inspect)
     end
   end
 end
