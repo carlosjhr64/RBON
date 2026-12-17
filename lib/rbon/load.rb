@@ -71,11 +71,13 @@ module RBON
       end
     end
 
-    def store_pair(hash)
-      key, value = parse_pair
-      raise Error, "Duplicate key: '#{key}'" if hash.key?(key)
+    def enter_container
+      @depth += 1
+      raise Error, 'Max nesting depth exceeded' if @depth > @max_depth
 
-      hash[key] = value
+      yield
+    ensure
+      @depth -= 1
     end
 
     def parse_line(line)
@@ -87,19 +89,11 @@ module RBON
       end
     end
 
-    def enter_container
-      @depth += 1
-      raise Error, 'Max nesting depth exceeded' if @depth > @max_depth
+    def store_pair(hash)
+      key, value = parse_pair
+      raise Error, "Duplicate key: '#{key}'" if hash.key?(key)
 
-      yield
-    ensure
-      @depth -= 1
-    end
-
-    def parse_scalar(line)
-      value = Scalar.parse(line)
-      enter_container { value } if [Array, Hash].include?(value.class)
-      value
+      hash[key] = value
     end
 
     def parse_pair
@@ -109,6 +103,12 @@ module RBON
       raise Error, "Missing value for key '#{key}'" if rest.empty?
 
       [key.to_sym, parse_line(rest)]
+    end
+
+    def parse_scalar(line)
+      value = Scalar.parse(line)
+      enter_container { value } if [Array, Hash].include?(value.class)
+      value
     end
 
     def parse_strings(first)
@@ -171,25 +171,6 @@ module RBON
       raise Load::Error, 'Invalid UTF-8 input'
     end
 
-    def self.read_raw(io)
-      text = case io
-             when String then io
-             when IO, StringIO then io.read
-             else raise TypeError, "Need IO or String, got #{io.class}."
-             end
-      check_encoding(text).delete_prefix("\uFEFF").lines("\n")
-    end
-    private_class_method :read_raw
-
-    # :reek:FeatureEnvy
-    def self.check_encoding(str)
-      return str.encode(Encoding::UTF_8) if str.ascii_only?
-      return str if str.encoding == Encoding::UTF_8 && str.valid_encoding?
-
-      raise Load::Error, 'Invalid UTF-8 input'
-    end
-    private_class_method :check_encoding
-
     # Parses a single-line scalar token or raises Load::Error.
     def self.parse(line)
       return LITERALS[line] if LITERALS.key?(line)
@@ -204,6 +185,16 @@ module RBON
       body.gsub(ESCAPE_PATTERN) { decode(Regexp.last_match) }
     end
 
+    def self.read_raw(io)
+      text = case io
+             when String then io
+             when IO, StringIO then io.read
+             else raise TypeError, "Need IO or String, got #{io.class}."
+             end
+      check_encoding(text).delete_prefix("\uFEFF").lines("\n")
+    end
+    private_class_method :read_raw
+
     def self.match_token(line)
       case line
       when PATTERNS[:integer] then line.to_i
@@ -214,6 +205,15 @@ module RBON
       end
     end
     private_class_method :match_token
+
+    # :reek:FeatureEnvy
+    def self.check_encoding(str)
+      return str.encode(Encoding::UTF_8) if str.ascii_only?
+      return str if str.encoding == Encoding::UTF_8 && str.valid_encoding?
+
+      raise Load::Error, 'Invalid UTF-8 input'
+    end
+    private_class_method :check_encoding
 
     def self.parse_float(line)
       value = line.to_f

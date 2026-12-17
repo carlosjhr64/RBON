@@ -42,16 +42,6 @@ module RBON
       @io = nil
     end
 
-    def guard_cycle(object)
-      id = object.object_id
-      raise Error, 'Circular reference detected' unless @ancestors.add?(id)
-      raise Error, 'Max nesting depth exceeded' if @ancestors.size > @max_depth
-
-      yield
-    ensure
-      @ancestors.delete(id)
-    end
-
     # :reek:FeatureEnvy
     def dump_string(string, indent)
       valid = string.ascii_only? ||
@@ -62,8 +52,14 @@ module RBON
       @io.print(text.empty? ? '""' : text)
     end
 
-    def dump_array(array, indent)
-      dump_block(array, indent, '[]') { traverse(it, "#{indent}#{@tab}") }
+    def guard_cycle(object)
+      id = object.object_id
+      raise Error, 'Circular reference detected' unless @ancestors.add?(id)
+      raise Error, 'Max nesting depth exceeded' if @ancestors.size > @max_depth
+
+      yield
+    ensure
+      @ancestors.delete(id)
     end
 
     def traverse(object, indent)
@@ -73,6 +69,10 @@ module RBON
       when String then dump_string(object, indent)
       else dump_scalar(object)
       end
+    end
+
+    def dump_array(array, indent)
+      dump_block(array, indent, '[]') { traverse(it, "#{indent}#{@tab}") }
     end
 
     def dump_hash(hash, indent)
