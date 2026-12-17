@@ -143,12 +143,14 @@ though Ruby would accept them.
 
 `RBON.dump` takes `io:`, `tab:`, and
 `max_depth:`; `RBON.load` takes `max_depth:`.
-The `Dump` and `Load` classes take the same
-options if you would rather keep an instance
-around. Dumping to a `StringIO` returns the
-String; dumping to any other IO writes to it
-and returns `nil`. Loading accepts a String,
-an IO, or a StringIO.
+If you would rather reuse an instance,
+`RBON::Dump.new` takes `tab:` and `max_depth:`
+(with `io:` passed to `#dump`), and
+`RBON::Load.new` takes `max_depth:`. Dumping
+to a `StringIO` returns the String; dumping
+to any other IO writes to it and returns
+`nil`. Loading accepts a String, an IO, or a
+StringIO.
 
 `tab:` is the indent, two spaces by default.
 It must be spaces or tabs, and anything else
@@ -175,9 +177,9 @@ Ruby's own stack, where the failure is
 Bad Items on dump raise `RBON::Dump::Error`,
 and bad input on load raises
 `RBON::Load::Error`. There is no common
-base class, and `lib/rbon/dump.rb` and
-`lib/rbon/load.rb` can each be required on
-their own, which is why.
+base class, because `rbon/dump` and
+`rbon/load` can each be required on their
+own.
 
 Dump rejects unsupported classes, keys and
 Symbols outside the pattern, non-UTF-8
