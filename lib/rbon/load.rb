@@ -139,8 +139,8 @@ module RBON
     }.freeze
 
     PATTERNS = {
-      integer: /\A-?\d+,?\z/,
-      float: /\A-?\d+\.\d+(?:[eE][+-]?\d+)?,?\z/,
+      integer: /\A-?(?:0|[1-9]\d*),?\z/,
+      float: /\A-?(?:0|[1-9]\d*)\.\d+(?:[eE][+-]?\d+)?,?\z/,
       symbol: /\A:([A-Za-z_]\w*[?!]?),?\z/,
       string: /\A"((?:[^"\\]|\\.)*)",?\z/,
       empty_array: /\A\[\],?\z/,

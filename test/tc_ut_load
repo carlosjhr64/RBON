@@ -72,7 +72,8 @@ class TestUtLoad < Test::Unit::TestCase
   end
 
   def test_load_malformed_tokens
-    ['"a" +', "1\n2", '"a" "b"', 'foo:', 'bogus', ']'].each do |bad|
+    ['"a" +', "1\n2", '"a" "b"', 'foo:', 'bogus', ']',
+     '010', '-010', '00', '01.5'].each do |bad|
       assert_raise(RBON::Load::Error) { @loader.load(bad) }
     end
   end
