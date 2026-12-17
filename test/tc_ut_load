@@ -66,9 +66,11 @@ class TestUtLoad < Test::Unit::TestCase
   end
 
   def test_load_malformed_containers
-    ["[\n1", "{\na: 1", "[\n}", "{\n123\n}", "[\na: 1\n]", 'a: 1'].each do |bad|
-      assert_raise(RBON::Load::Error) { @loader.load(bad) }
-    end
+    bad = [
+      "[\n1", "{\na: 1", "[\n}", "{\n123\n}", "[\na: 1\n]", 'a: 1',
+      "{\n  a: 1,\n  a: 2\n}\n"
+    ]
+    bad.each { |input| assert_raise(RBON::Load::Error) { @loader.load(input) } }
   end
 
   def test_load_malformed_tokens

@@ -45,8 +45,6 @@ chomp
 chr
 class
 clear
-close_array
-close_hash
 closing
 codes
 decode
@@ -140,7 +138,7 @@ shift
 size
 split
 start_with
-store
+store_pair
 str
 string
 strings

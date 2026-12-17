@@ -15,9 +15,7 @@ module RBON
     PATTERNS = {
       key: /\A([A-Za-z_]\w*[?!]?):\s*(.*)\z/,
       string: /\A"((?:[^"\\]|\\.)*)",?\z/,
-      strings: /\A"((?:[^"\\]|\\.)*)"\s*\+\z/,
-      close_array: /\A\],?\z/,
-      close_hash: /\A\},?\z/
+      strings: /\A"((?:[^"\\]|\\.)*)"\s*\+\z/
     }.freeze
 
     def initialize(max_depth: DEFAULT_MAX_DEPTH)
@@ -58,9 +56,7 @@ module RBON
     def parse_array
       enter_container do
         array = []
-        until closing?(PATTERNS[:close_array], 'Unclosed array')
-          array << parse_value
-        end
+        array << parse_value until closing?(/\A\],?\z/, 'Unclosed array')
         @lines.shift
         array
       end
@@ -69,12 +65,17 @@ module RBON
     def parse_hash
       enter_container do
         hash = {}
-        until closing?(PATTERNS[:close_hash], 'Unclosed hash')
-          hash.store(*parse_pair)
-        end
+        store_pair(hash) until closing?(/\A\},?\z/, 'Unclosed hash')
         @lines.shift
         hash
       end
+    end
+
+    def store_pair(hash)
+      key, value = parse_pair
+      raise Error, "Duplicate key: '#{key}'" if hash.key?(key)
+
+      hash[key] = value
     end
 
     def parse_line(line)
