@@ -37,20 +37,9 @@ module RBON
 
     private
 
-    def parse_root
-      value = parse_value
-      return value if @lines.empty?
-
-      raise Error, "Unexpected line: #{Scalar.snippet(@lines.first)}"
-    end
-
     def closing?(pattern, message)
       line = @lines.first || raise(Error, message)
       pattern.match?(line)
-    end
-
-    def parse_value
-      parse_line(@lines.shift || raise(Error, 'Unexpected end of input'))
     end
 
     def parse_array
@@ -59,15 +48,6 @@ module RBON
         array << parse_value until closing?(/\A\],?\z/, 'Unclosed array')
         @lines.shift
         array
-      end
-    end
-
-    def parse_hash
-      enter_container do
-        hash = {}
-        store_pair(hash) until closing?(/\A\},?\z/, 'Unclosed hash')
-        @lines.shift
-        hash
       end
     end
 
@@ -80,6 +60,26 @@ module RBON
       @depth -= 1
     end
 
+    def parse_value
+      parse_line(@lines.shift || raise(Error, 'Unexpected end of input'))
+    end
+
+    def parse_hash
+      enter_container do
+        hash = {}
+        store_pair(hash) until closing?(/\A\},?\z/, 'Unclosed hash')
+        @lines.shift
+        hash
+      end
+    end
+
+    def parse_root
+      value = parse_value
+      return value if @lines.empty?
+
+      raise Error, "Unexpected line: #{Scalar.snippet(@lines.first)}"
+    end
+
     def parse_line(line)
       case line
       when '[' then parse_array
@@ -87,6 +87,12 @@ module RBON
       when PATTERNS[:strings] then parse_strings(Regexp.last_match(1))
       else parse_scalar(line)
       end
+    end
+
+    def parse_scalar(line)
+      value = Scalar.parse(line)
+      enter_container { value } if [Array, Hash].include?(value.class)
+      value
     end
 
     def store_pair(hash)
@@ -103,12 +109,6 @@ module RBON
       raise Error, "Missing value for key #{Scalar.snippet(key)}" if rest.empty?
 
       [key.to_sym, parse_line(rest)]
-    end
-
-    def parse_scalar(line)
-      value = Scalar.parse(line)
-      enter_container { value } if [Array, Hash].include?(value.class)
-      value
     end
 
     def parse_strings(first)
@@ -166,17 +166,17 @@ module RBON
       )
     /x
 
-    # Truncates and escapes untrusted input for safe error messages.
-    def self.snippet(text)
-      str = text.to_s
-      (str.length > MAX_SNIPPET ? "#{str[0, MAX_SNIPPET]}..." : str).inspect
-    end
-
     # Reads, validates UTF-8 encoding, strips, and filters comments/blanks.
     def self.read_lines(io)
       read_raw(io).map(&:strip).reject { it.empty? || it.start_with?('#') }
     rescue EncodingError
       raise Load::Error, 'Invalid UTF-8 input'
+    end
+
+    # Truncates and escapes untrusted input for safe error messages.
+    def self.snippet(text)
+      str = text.to_s
+      (str.length > MAX_SNIPPET ? "#{str[0, MAX_SNIPPET]}..." : str).inspect
     end
 
     # Parses a single-line scalar token or raises Load::Error.
@@ -193,16 +193,6 @@ module RBON
       body.gsub(ESCAPE_PATTERN) { decode(Regexp.last_match) }
     end
 
-    def self.read_raw(io)
-      text = case io
-             when String then io
-             when IO, StringIO then io.read
-             else raise TypeError, "Need IO or String, got #{io.class}."
-             end
-      check_encoding(text).delete_prefix("\uFEFF").lines("\n")
-    end
-    private_class_method :read_raw
-
     def self.match_token(line)
       case line
       when PATTERNS[:integer] then line.to_i
@@ -213,15 +203,6 @@ module RBON
       end
     end
     private_class_method :match_token
-
-    # :reek:FeatureEnvy
-    def self.check_encoding(str)
-      return str.encode(Encoding::UTF_8) if str.ascii_only?
-      return str if str.encoding == Encoding::UTF_8 && str.valid_encoding?
-
-      raise Load::Error, 'Invalid UTF-8 input'
-    end
-    private_class_method :check_encoding
 
     def self.parse_float(line)
       value = line.to_f
@@ -248,6 +229,16 @@ module RBON
     end
     private_class_method :decode_codepoint
 
+    def self.read_raw(io)
+      text = case io
+             when String then io
+             when IO, StringIO then io.read
+             else raise TypeError, "Need IO or String, got #{io.class}."
+             end
+      check_encoding(text).delete_prefix("\uFEFF").lines("\n")
+    end
+    private_class_method :read_raw
+
     def self.decode_points(points)
       codes = points.split
       raise Load::Error, 'Empty Unicode escape' if codes.empty?
@@ -255,6 +246,15 @@ module RBON
       codes.map { decode_codepoint(it) }.join
     end
     private_class_method :decode_points
+
+    # :reek:FeatureEnvy
+    def self.check_encoding(str)
+      return str.encode(Encoding::UTF_8) if str.ascii_only?
+      return str if str.encoding == Encoding::UTF_8 && str.valid_encoding?
+
+      raise Load::Error, 'Invalid UTF-8 input'
+    end
+    private_class_method :check_encoding
   end
 
   Load.private_constant :Scalar
