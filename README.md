@@ -17,7 +17,7 @@ RBON is not JSON!
 
 Use RBON to store your configration "Items",
 if by "Items" you mean that:
-`Key = (Symbol=~/^\w+[?!]?$/)`
+`Key = (Symbol=~/\A[A-Za-z_]\w*[?!]?\z/)`
 and
 `Item = (Key | String | Integer | Float | nil | bool)`
 and
@@ -41,7 +41,7 @@ ITEMS = {
 # RBON::Dump.new(String tab:'  ')
 dumper = RBON::Dump.new
 
-# Key   = (Symbol=~/^\w+[?!]?$/)
+# Key   = (Symbol=~/\A[A-Za-z_]\w*[?!]?\z/)
 # Item  = (Key | String | Integer | Float | nil | bool)
 # Items = (Item | Array[Items] | Hash[Key, Items])
 # RBON#dump(Items item, IO io: StringIO.new) => String?
