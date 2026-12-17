@@ -85,4 +85,10 @@ class TestUtLoad < Test::Unit::TestCase
     assert_raise(RBON::Load::Error) { @loader.load(':123') }
     assert_raise(RBON::Load::Error) { @loader.load("{\n  123: 1\n}") }
   end
+
+  def test_load_float_overflow_rejected
+    ['1.0e999', '-1.0e999', "#{'9' * 400}.0", 'Infinity', 'NaN'].each do |bad|
+      assert_raise(RBON::Load::Error) { @loader.load(bad) }
+    end
+  end
 end

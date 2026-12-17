@@ -165,13 +165,21 @@ module RBON
     def self.match_token(line)
       case line
       when PATTERNS[:integer] then line.to_i
-      when PATTERNS[:float] then line.to_f
+      when PATTERNS[:float] then parse_float(line)
       when PATTERNS[:symbol] then line[1..].chomp(',').to_sym
       when PATTERNS[:string] then unescape(Regexp.last_match(1))
       else raise Load::Error, "Unsupported Item: '#{line}'"
       end
     end
     private_class_method :match_token
+
+    def self.parse_float(line)
+      value = line.to_f
+      raise Load::Error, "Non-finite Float: '#{line}'" unless value.finite?
+
+      value
+    end
+    private_class_method :parse_float
 
     def self.decode(match)
       char, byte, uchar, points = match.captures

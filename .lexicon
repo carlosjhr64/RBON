@@ -99,6 +99,7 @@ object_id
 parse
 parse_array
 parse_final_string
+parse_float
 parse_hash
 parse_line
 parse_pair
