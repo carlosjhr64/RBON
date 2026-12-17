@@ -92,4 +92,14 @@ class TestUtDump < Test::Unit::TestCase
     assert_raise(RBON::Dump::Error) { @dumper.dump({ '123': 1 }) }
     assert_raise(RBON::Dump::Error) { @dumper.dump({ '0foo': 1 }) }
   end
+
+  def test_dump_non_utf8_strings_rejected
+    bad = [
+      "\xFF".b,
+      'é'.encode(Encoding::ISO_8859_1),
+      "\xFF".dup.force_encoding(Encoding::UTF_8),
+      'hello'.encode(Encoding::UTF_16BE)
+    ]
+    bad.each { |str| assert_raise(RBON::Dump::Error) { @dumper.dump(str) } }
+  end
 end

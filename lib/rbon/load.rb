@@ -35,12 +35,17 @@ module RBON
     private
 
     def read_lines(io)
-      raw = case io
-            when String then io.lines
-            when IO, StringIO then io.readlines
-            else raise TypeError, "Need IO or String, got #{io.class}."
-            end
-      raw.map(&:strip).reject { it.empty? || it.start_with?('#') }
+      read_raw(io).map(&:strip).reject { it.empty? || it.start_with?('#') }
+    rescue EncodingError
+      raise Error, 'Invalid UTF-8 input'
+    end
+
+    def read_raw(io)
+      case io
+      when String then Scalar.check_encoding(io).lines
+      when IO, StringIO then io.readlines.map { Scalar.check_encoding(it) }
+      else raise TypeError, "Need IO or String, got #{io.class}."
+      end
     end
 
     def parse_root
@@ -147,6 +152,15 @@ module RBON
         u\{([0-9a-fA-F\s]+)\}
       )
     /x
+
+    # Validates that input text is pure UTF-8 (or ASCII-only) and returns UTF-8.
+    # :reek:FeatureEnvy
+    def self.check_encoding(str)
+      return str.encode(Encoding::UTF_8) if str.ascii_only?
+      return str if str.encoding == Encoding::UTF_8 && str.valid_encoding?
+
+      raise Load::Error, 'Invalid UTF-8 input'
+    end
 
     # Parses a single-line scalar token or raises Load::Error.
     def self.parse(line)

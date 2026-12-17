@@ -3,6 +3,7 @@ Dump
 ESCAPES
 ESCAPE_PATTERN
 Encoding
+EncodingError
 Error
 FalseClass
 Float
@@ -30,10 +31,12 @@ VERSION
 add
 ancestors
 array
+ascii_only
 body
 byte
 captures
 char
+check_encoding
 child_indent
 chomp
 chr
@@ -62,6 +65,8 @@ each_with_index
 empty
 empty_array
 empty_hash
+encode
+encoding
 entry
 finite
 first
@@ -115,8 +120,8 @@ private
 private_class_method
 private_constant
 raise
-raw
 read_lines
+read_raw
 readlines
 reject
 require
@@ -126,6 +131,7 @@ rest
 shift
 split
 start_with
+str
 string
 strings
 strip
@@ -140,6 +146,8 @@ traverse
 uchar
 unescape
 union
+valid
+valid_encoding
 validate_key
 value
 x

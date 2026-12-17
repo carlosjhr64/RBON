@@ -46,7 +46,12 @@ module RBON
       end
     end
 
+    # :reek:FeatureEnvy
     def dump_string(string, indent)
+      valid = string.ascii_only? ||
+              (string.encoding == Encoding::UTF_8 && string.valid_encoding?)
+      raise Error, 'Invalid UTF-8 String' unless valid
+
       text = string.lines.map(&:inspect).join(" +\n#{indent}")
       @io.print(text.empty? ? '""' : text)
     end

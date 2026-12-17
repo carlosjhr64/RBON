@@ -91,4 +91,15 @@ class TestUtLoad < Test::Unit::TestCase
       assert_raise(RBON::Load::Error) { @loader.load(bad) }
     end
   end
+
+  def test_load_non_utf8_input_rejected
+    bad = [
+      "\"\xFF\"\n".b,
+      "\"é\"\n".encode(Encoding::ISO_8859_1),
+      "\"\xFF\"\n".dup.force_encoding(Encoding::UTF_8),
+      "\"é\"\n".dup.force_encoding(Encoding::US_ASCII),
+      StringIO.new("\"é\"\n".dup.force_encoding(Encoding::US_ASCII))
+    ]
+    bad.each { |input| assert_raise(RBON::Load::Error) { @loader.load(input) } }
+  end
 end
