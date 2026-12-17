@@ -10,9 +10,11 @@ module RBON
     end
 
     KEY_PATTERN = /\A[A-Za-z_]\w*[?!]?\z/
+    DEFAULT_MAX_DEPTH = 16
 
-    def initialize(tab: '  ')
+    def initialize(tab: '  ', max_depth: DEFAULT_MAX_DEPTH)
       @tab = tab
+      @max_depth = max_depth
       @io = nil
       @ancestors = Set.new
     end
@@ -38,12 +40,11 @@ module RBON
     def guard_cycle(object)
       id = object.object_id
       raise Error, 'Circular reference detected' unless @ancestors.add?(id)
+      raise Error, 'Max nesting depth exceeded' if @ancestors.size > @max_depth
 
-      begin
-        yield
-      ensure
-        @ancestors.delete(id)
-      end
+      yield
+    ensure
+      @ancestors.delete(id)
     end
 
     # :reek:FeatureEnvy
@@ -57,9 +58,9 @@ module RBON
     end
 
     def dump_array(array, indent)
-      return @io.print('[]') if array.empty?
-
       guard_cycle(array) do
+        return @io.print('[]') if array.empty?
+
         dump_block(array, indent, '[]') { traverse(it, "#{indent}#{@tab}") }
       end
     end
@@ -74,9 +75,9 @@ module RBON
     end
 
     def dump_hash(hash, indent)
-      return @io.print('{}') if hash.empty?
-
       guard_cycle(hash) do
+        return @io.print('{}') if hash.empty?
+
         dump_block(hash, indent, '{}') do |key, value|
           dump_pair(key, value, "#{indent}#{@tab}")
         end

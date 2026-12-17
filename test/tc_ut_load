@@ -111,4 +111,14 @@ class TestUtLoad < Test::Unit::TestCase
     ]
     bad.each { |input| assert_raise(RBON::Load::Error) { @loader.load(input) } }
   end
+
+  def test_load_max_depth
+    loader = RBON::Load.new(max_depth: 2)
+    assert_equal [[]], loader.load("[\n  []\n]\n")
+    assert_raise(RBON::Load::Error) { loader.load("[\n  [\n    []\n  ]\n]\n") }
+    assert_equal 1, RBON::Load.new(max_depth: 0).load("1\n")
+    assert_raise(RBON::Load::Error) { RBON::Load.new(max_depth: 0).load('[]') }
+    deep = "#{"[\n" * 17}1\n#{"]\n" * 17}"
+    assert_raise(RBON::Load::Error) { @loader.load(deep) }
+  end
 end

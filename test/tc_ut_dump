@@ -102,4 +102,14 @@ class TestUtDump < Test::Unit::TestCase
     ]
     bad.each { |str| assert_raise(RBON::Dump::Error) { @dumper.dump(str) } }
   end
+
+  def test_dump_max_depth
+    dumper = RBON::Dump.new(max_depth: 2)
+    assert_equal "[\n  []\n]\n", dumper.dump([[]])
+    assert_raise(RBON::Dump::Error) { dumper.dump([[[]]]) }
+    assert_equal "1\n", RBON::Dump.new(max_depth: 0).dump(1)
+    assert_raise(RBON::Dump::Error) { RBON::Dump.new(max_depth: 0).dump([]) }
+    deep = 17.times.reduce(1) { |acc, _| [acc] }
+    assert_raise(RBON::Dump::Error) { @dumper.dump(deep) }
+  end
 end

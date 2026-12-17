@@ -10,6 +10,8 @@ module RBON
     class Error < StandardError
     end
 
+    DEFAULT_MAX_DEPTH = 16
+
     PATTERNS = {
       key: /\A([A-Za-z_]\w*[?!]?):\s*(.*)\z/,
       string: /\A"((?:[^"\\]|\\.)*)",?\z/,
@@ -18,35 +20,24 @@ module RBON
       close_hash: /\A\},?\z/
     }.freeze
 
-    def initialize
+    def initialize(max_depth: DEFAULT_MAX_DEPTH)
+      @max_depth = max_depth
       @lines = nil
+      @depth = 0
     end
 
     # Loads RBON Items from a String, IO, or StringIO.
     def load(io)
-      @lines = read_lines(io)
+      @lines = Scalar.read_lines(io)
       return nil if @lines.empty?
 
       parse_root
     ensure
       @lines = nil
+      @depth = 0
     end
 
     private
-
-    def read_lines(io)
-      read_raw(io).map(&:strip).reject { it.empty? || it.start_with?('#') }
-    rescue EncodingError
-      raise Error, 'Invalid UTF-8 input'
-    end
-
-    def read_raw(io)
-      case io
-      when String then Scalar.check_encoding(io).lines
-      when IO, StringIO then io.readlines.map { Scalar.check_encoding(it) }
-      else raise TypeError, "Need IO or String, got #{io.class}."
-      end
-    end
 
     def parse_root
       value = parse_value
@@ -65,22 +56,25 @@ module RBON
     end
 
     def parse_array
-      array = []
-      until closing?(PATTERNS[:close_array], 'Unclosed array')
-        array << parse_value
+      enter_container do
+        array = []
+        until closing?(PATTERNS[:close_array], 'Unclosed array')
+          array << parse_value
+        end
+        @lines.shift
+        array
       end
-      @lines.shift
-      array
     end
 
     def parse_hash
-      hash = {}
-      until closing?(PATTERNS[:close_hash], 'Unclosed hash')
-        key, value = parse_pair
-        hash[key] = value
+      enter_container do
+        hash = {}
+        until closing?(PATTERNS[:close_hash], 'Unclosed hash')
+          hash.store(*parse_pair)
+        end
+        @lines.shift
+        hash
       end
-      @lines.shift
-      hash
     end
 
     def parse_line(line)
@@ -88,8 +82,23 @@ module RBON
       when '[' then parse_array
       when '{' then parse_hash
       when PATTERNS[:strings] then parse_strings(Regexp.last_match(1))
-      else Scalar.parse(line)
+      else parse_scalar(line)
       end
+    end
+
+    def enter_container
+      @depth += 1
+      raise Error, 'Max nesting depth exceeded' if @depth > @max_depth
+
+      yield
+    ensure
+      @depth -= 1
+    end
+
+    def parse_scalar(line)
+      value = Scalar.parse(line)
+      enter_container { value } if [Array, Hash].include?(value.class)
+      value
     end
 
     def parse_pair
@@ -154,7 +163,22 @@ module RBON
       )
     /x
 
-    # Validates that input text is pure UTF-8 (or ASCII-only) and returns UTF-8.
+    # Reads, validates UTF-8 encoding, strips, and filters comments/blanks.
+    def self.read_lines(io)
+      read_raw(io).map(&:strip).reject { it.empty? || it.start_with?('#') }
+    rescue EncodingError
+      raise Load::Error, 'Invalid UTF-8 input'
+    end
+
+    def self.read_raw(io)
+      case io
+      when String then check_encoding(io).lines
+      when IO, StringIO then io.readlines.map { check_encoding(it) }
+      else raise TypeError, "Need IO or String, got #{io.class}."
+      end
+    end
+    private_class_method :read_raw
+
     # :reek:FeatureEnvy
     def self.check_encoding(str)
       return str.encode(Encoding::UTF_8) if str.ascii_only?
@@ -162,6 +186,7 @@ module RBON
 
       raise Load::Error, 'Invalid UTF-8 input'
     end
+    private_class_method :check_encoding
 
     # Parses a single-line scalar token or raises Load::Error.
     def self.parse(line)
