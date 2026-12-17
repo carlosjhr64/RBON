@@ -52,6 +52,7 @@ decode
 decode_codepoint
 decode_points
 delete
+delete_prefix
 delimiters
 depth
 dump
@@ -127,9 +128,9 @@ private
 private_class_method
 private_constant
 raise
+read
 read_lines
 read_raw
-readlines
 reject
 require
 require_relative

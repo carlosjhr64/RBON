@@ -42,7 +42,7 @@ class TestUtLoad < Test::Unit::TestCase
       '', '# header', '', '{', '  # mid', '  a: [',
       '    1,', '  ],', '  b: {},', '  c: []', '}', ''
     ].join("\r\n")
-    assert_equal({ a: [1], b: {}, c: [] }, @loader.load(text))
+    assert_equal({ a: [1], b: {}, c: [] }, @loader.load("\uFEFF#{text}"))
   end
 
   def test_load_io_sources_and_empty

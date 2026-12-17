@@ -172,11 +172,12 @@ module RBON
     end
 
     def self.read_raw(io)
-      case io
-      when String then check_encoding(io).lines
-      when IO, StringIO then io.readlines.map { check_encoding(it) }
-      else raise TypeError, "Need IO or String, got #{io.class}."
-      end
+      text = case io
+             when String then io
+             when IO, StringIO then io.read
+             else raise TypeError, "Need IO or String, got #{io.class}."
+             end
+      check_encoding(text).delete_prefix("\uFEFF").lines("\n")
     end
     private_class_method :read_raw
 

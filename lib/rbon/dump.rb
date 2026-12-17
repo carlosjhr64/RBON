@@ -58,7 +58,7 @@ module RBON
               (string.encoding == Encoding::UTF_8 && string.valid_encoding?)
       raise Error, 'Invalid UTF-8 String' unless valid
 
-      text = string.lines.map(&:inspect).join(" +\n#{indent}")
+      text = string.lines("\n").map(&:inspect).join(" +\n#{indent}")
       @io.print(text.empty? ? '""' : text)
     end
 
