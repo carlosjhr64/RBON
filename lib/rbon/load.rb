@@ -147,9 +147,10 @@ module RBON
     ESCAPE_PATTERN = /
       \\(?:
         (#{Regexp.union(ESCAPES.keys)}) |
-        x([0-9a-fA-F]{2}) |
+        x([0-7][0-9a-fA-F]) |
         u([0-9a-fA-F]{4}) |
-        u\{([0-9a-fA-F\s]+)\}
+        u\{([0-9a-fA-F\s]+)\} |
+        .|\z
       )
     /x
 
@@ -198,19 +199,25 @@ module RBON
     def self.decode(match)
       char, byte, uchar, points = match.captures
       return ESCAPES[char] if char
+      return decode_codepoint(byte || uchar) if byte || uchar
+      return decode_points(points) if points
 
-      code = byte || uchar
-      code ? decode_codepoint(code) : decode_points(points)
+      raise Load::Error, "Invalid escape sequence: '#{match[0]}'"
     end
     private_class_method :decode
 
     def self.decode_codepoint(hex)
       hex.to_i(16).chr(Encoding::UTF_8)
+    rescue RangeError
+      raise Load::Error, "Invalid Unicode codepoint: '#{hex}'"
     end
     private_class_method :decode_codepoint
 
     def self.decode_points(points)
-      points.split.map { decode_codepoint(it) }.join
+      codes = points.split
+      raise Load::Error, 'Empty Unicode escape' if codes.empty?
+
+      codes.map { decode_codepoint(it) }.join
     end
     private_class_method :decode_points
   end

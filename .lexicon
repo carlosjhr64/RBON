@@ -16,6 +16,7 @@ Load
 NilClass
 PATTERNS
 RBON
+RangeError
 Regexp
 Ruby33
 Scalar
@@ -45,7 +46,7 @@ clear
 close_array
 close_hash
 closing
-code
+codes
 decode
 decode_codepoint
 decode_points
