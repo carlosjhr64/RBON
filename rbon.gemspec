@@ -14,13 +14,22 @@ Gem::Specification.new do |s|
   s.description = <<~DESCRIPTION
     RBON is not JSON!
 
-    Use RBON to store your configration "Items",
+    Use RBON to store your configuration "Items",
     if by "Items" you mean that:
-    `Key = (Symbol=~/^\w+[?!]?$/)`
+    `Key = (Symbol=~/\A[A-Za-z_]\w*[?!]?\z/)`
     and
     `Item = (Key | String | Integer | Float | nil | bool)`
     and
     `Items = (Item | Array[Items] | Hash[Key, Items])`.
+
+    A dump is restricted Ruby code you can read
+    and edit by hand, but loading it does not
+    run Ruby: no `eval`, no `require`, no
+    interpolation. RBON parses the file line by
+    line and either returns plain Items or
+    raises an error. That is the point. A config
+    file can be wrong, stale, or hostile without
+    getting to execute anything.
   DESCRIPTION
   ## FILES ##
   s.require_paths = ['lib']

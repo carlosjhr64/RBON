@@ -13,7 +13,7 @@ wile         0.10.261215
 ## system-run ##
 ruby         4.0
 ## system-dev ##
-agy          1.5
+agy          1.6
 clear        6.4
 colora       2.0
 diff         3.8
