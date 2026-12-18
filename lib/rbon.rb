@@ -6,7 +6,7 @@ require_relative 'rbon/load'
 
 # RBON (Ruby Object Notation) dumps and loads restricted Ruby data structures.
 module RBON
-  VERSION = '1.0.261218'
+  VERSION = '2.0.261218'
 
   # Dumps Items to an RBON String or IO.
   def self.dump(object, io: StringIO.new, **)
