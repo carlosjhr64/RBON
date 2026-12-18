@@ -14,7 +14,7 @@ module RBON
   end
 
   # Loads Items from an RBON String or IO.
-  def self.load(io, max_depth: Load::DEFAULT_MAX_DEPTH)
-    Load.new(max_depth:).load(io)
+  def self.load(io, **)
+    Load.new(**).load(io)
   end
 end

@@ -2,7 +2,6 @@
 ArgumentError
 Array
 DEFAULTS
-DEFAULT_MAX_DEPTH
 Data
 Dump
 ESCAPES
@@ -23,6 +22,7 @@ Load
 MAX_SNIPPET
 NilClass
 PATTERNS
+Parser
 RBON
 RangeError
 Regexp
@@ -34,6 +34,7 @@ String
 StringIO
 Symbol
 TAB_PATTERN
+Text
 TrueClass
 TypeError
 UTF_8
@@ -41,6 +42,7 @@ VERSION
 abs
 add
 ancestors
+append_part
 array
 ascii_only
 bit_length
@@ -51,13 +53,16 @@ captures
 char
 check_depth
 check_encoding
+check_key
+check_line_count
 check_line_lengths
 check_lines
-chomp
+check_string
 chr
 class
 closing
 codes
+count
 decode
 decode_codepoint
 decode_points
@@ -82,6 +87,8 @@ encode
 encoding
 enter_container
 entry
+error
+extra
 find
 finite
 first
@@ -132,14 +139,14 @@ object
 object_id
 parse
 parse_array
-parse_final_string
 parse_float
 parse_hash
+parse_integer
 parse_line
-parse_pair
-parse_root
 parse_scalar
+parse_string
 parse_strings
+parse_symbol
 parse_value
 parts
 pattern
@@ -150,6 +157,7 @@ private
 private_class_method
 private_constant
 raise
+raw
 read
 read_lines
 read_raw
@@ -157,8 +165,11 @@ reject
 require
 require_relative
 rest
+sample
 scalar
 shift
+shift_final_string
+shift_pair
 size
 snippet
 split
@@ -168,6 +179,7 @@ str
 string
 strings
 strip
+sym
 symbol
 tab
 text
