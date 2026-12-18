@@ -19,6 +19,13 @@ module RBON
       max_int: (2**31) - 1
     }.freeze
 
+    # Dumps object to io, returning the String for StringIO or nil otherwise.
+    def dump(object, io: StringIO.new)
+      IOPrint.new(io, @tab, @scalar).dump(object)
+      io.is_a?(StringIO) ? io.string : nil
+    end
+    alias pretty_generate dump
+
     def initialize(tab: '  ', **limits)
       unless tab.is_a?(String) && TAB_PATTERN.match?(tab)
         raise ArgumentError, "Invalid tab: #{tab.inspect}"
@@ -27,13 +34,6 @@ module RBON
       @tab = tab
       @scalar = Scalar.new(**DEFAULTS, **limits)
     end
-
-    # Dumps object to io, returning the String for StringIO or nil otherwise.
-    def dump(object, io: StringIO.new)
-      IOPrint.new(io, @tab, @scalar).dump(object)
-      io.is_a?(StringIO) ? io.string : nil
-    end
-    alias pretty_generate dump
   end
 
   # Streams RBON containers and scalars to an IO with indentation and guards.
@@ -119,10 +119,6 @@ module RBON
     )
     private_constant :Limits
 
-    def initialize(**limits)
-      @limits = Limits.new(**limits)
-    end
-
     # Raises Dump::Error if nesting depth exceeds max_depth.
     def check_depth(depth)
       return if depth <= @limits.max_depth
@@ -130,10 +126,8 @@ module RBON
       raise Dump::Error, 'Max nesting depth exceeded'
     end
 
-    # Truncates and escapes text for safe error messages.
-    def self.snippet(text)
-      str = text.to_s
-      (str.length > MAX_SNIPPET ? "#{str[0, MAX_SNIPPET]}..." : str).inspect
+    def initialize(**limits)
+      @limits = Limits.new(**limits)
     end
 
     # Validates a Hash key or Symbol against KEY_PATTERN and max_key_length.
@@ -166,6 +160,12 @@ module RBON
       lines.map(&:inspect).join(" +\n#{indent}")
     end
 
+    # Truncates and escapes text for safe error messages.
+    def self.snippet(text)
+      str = text.to_s
+      (str.length > MAX_SNIPPET ? "#{str[0, MAX_SNIPPET]}..." : str).inspect
+    end
+
     private
 
     def format_symbol(symbol)
@@ -189,20 +189,20 @@ module RBON
       raise Dump::Error, "Out of bounds Integer: #{detail}"
     end
 
-    # :reek:FeatureEnvy
-    def check_encoding(string)
-      return if string.ascii_only?
-      return if string.encoding == Encoding::UTF_8 && string.valid_encoding?
-
-      raise Dump::Error, 'Invalid UTF-8 String'
-    end
-
     def check_lines(lines, string)
       if lines.size > @limits.max_lines
         raise Dump::Error, "Too many lines: #{self.class.snippet(string)}"
       end
 
       check_line_lengths(lines)
+    end
+
+    # :reek:FeatureEnvy
+    def check_encoding(string)
+      return if string.ascii_only?
+      return if string.encoding == Encoding::UTF_8 && string.valid_encoding?
+
+      raise Dump::Error, 'Invalid UTF-8 String'
     end
 
     def check_line_lengths(lines)

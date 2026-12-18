@@ -56,15 +56,6 @@ module RBON
 
     private
 
-    def error(message, value)
-      raise Load::Error, "#{message}: #{@scalar.class.snippet(value)}"
-    end
-
-    def closing?(pattern, message)
-      line = @lines.first || raise(Load::Error, message)
-      pattern.match?(line)
-    end
-
     def enter_container
       @depth += 1
       @scalar.check_depth(@depth)
@@ -77,21 +68,6 @@ module RBON
       parse_line(@lines.shift || raise(Load::Error, 'Unexpected end of input'))
     end
 
-    def parse_line(line)
-      case line
-      when '[' then parse_array
-      when '{' then parse_hash
-      when PATTERNS[:strings] then parse_strings(Regexp.last_match(1))
-      else parse_scalar(line)
-      end
-    end
-
-    def parse_scalar(line)
-      value = @scalar.parse(line)
-      enter_container { value } if [Array, Hash].include?(value.class)
-      value
-    end
-
     def parse_array
       enter_container do
         array = []
@@ -101,6 +77,17 @@ module RBON
       end
     end
 
+    def closing?(pattern, message)
+      line = @lines.first || raise(Load::Error, message)
+      pattern.match?(line)
+    end
+
+    def parse_scalar(line)
+      value = @scalar.parse(line)
+      enter_container { value } if [Array, Hash].include?(value.class)
+      value
+    end
+
     def parse_hash
       enter_container do
         hash = {}
@@ -108,6 +95,19 @@ module RBON
         @lines.shift
         hash
       end
+    end
+
+    def parse_line(line)
+      case line
+      when '[' then parse_array
+      when '{' then parse_hash
+      when PATTERNS[:strings] then parse_strings(Regexp.last_match(1))
+      else parse_scalar(line)
+      end
+    end
+
+    def error(message, value)
+      raise Load::Error, "#{message}: #{@scalar.class.snippet(value)}"
     end
 
     def store_pair(hash)
@@ -125,6 +125,13 @@ module RBON
       [key, rest]
     end
 
+    def shift_final_string
+      line = @lines.shift
+      match = line && PATTERNS[:string].match(line)
+      error('Unterminated string', line) unless match
+      match[1]
+    end
+
     def parse_strings(first)
       parts = [@scalar.class.unescape(first)]
       while (match = PATTERNS[:strings].match(@lines.first.to_s))
@@ -138,13 +145,6 @@ module RBON
     def append_part(parts, raw, extra)
       @scalar.check_line_count(parts.size + extra, raw)
       parts << @scalar.class.unescape(raw)
-    end
-
-    def shift_final_string
-      line = @lines.shift
-      match = line && PATTERNS[:string].match(line)
-      error('Unterminated string', line) unless match
-      match[1]
     end
   end
 
@@ -172,31 +172,9 @@ module RBON
       empty_hash: /\A\{\},?\z/
     }.freeze
 
-    def initialize(**limits)
-      @limits = Limits.new(**limits)
-    end
-
     # Reads, validates UTF-8, strips, and filters comments/blank lines.
     def self.read_lines(io)
       Text.read_lines(io)
-    end
-
-    # Truncates and escapes untrusted input for safe error messages.
-    def self.snippet(text)
-      Text.snippet(text)
-    end
-
-    # Unescapes Ruby double-quoted string escape sequences in one pass.
-    def self.unescape(body)
-      Text.unescape(body)
-    end
-
-    # Parses a float literal and rejects overflow to Infinity.
-    def self.parse_float(line)
-      value = line.to_f
-      return value if value.finite?
-
-      raise Load::Error, "Non-finite Float: #{Text.snippet(line)}"
     end
 
     # Raises Load::Error if nesting depth exceeds max_depth.
@@ -206,18 +184,17 @@ module RBON
       raise Load::Error, 'Max nesting depth exceeded'
     end
 
-    # Raises Load::Error if key or symbol length exceeds max_key_length.
-    def check_key(key)
-      return key if key.length <= @limits.max_key_length
-
-      raise Load::Error, "Key too long: #{Text.snippet(key)}"
+    def initialize(**limits)
+      @limits = Limits.new(**limits)
     end
 
-    # Raises Load::Error if string line count exceeds max_lines.
-    def check_line_count(count, sample)
-      return if count <= @limits.max_lines
+    # Parses a single-line scalar token or raises Load::Error.
+    def parse(line)
+      return LITERALS[line] if LITERALS.key?(line)
+      return [] if PATTERNS[:empty_array].match?(line)
+      return {} if PATTERNS[:empty_hash].match?(line)
 
-      raise Load::Error, "Too many lines: #{Text.snippet(sample)}"
+      match_token(line)
     end
 
     # Validates string line count and line lengths, returning string.
@@ -230,16 +207,45 @@ module RBON
       string
     end
 
-    # Parses a single-line scalar token or raises Load::Error.
-    def parse(line)
-      return LITERALS[line] if LITERALS.key?(line)
-      return [] if PATTERNS[:empty_array].match?(line)
-      return {} if PATTERNS[:empty_hash].match?(line)
+    # Raises Load::Error if string line count exceeds max_lines.
+    def check_line_count(count, sample)
+      return if count <= @limits.max_lines
 
-      match_token(line)
+      raise Load::Error, "Too many lines: #{Text.snippet(sample)}"
+    end
+
+    # Parses a float literal and rejects overflow to Infinity.
+    def self.parse_float(line)
+      value = line.to_f
+      return value if value.finite?
+
+      raise Load::Error, "Non-finite Float: #{Text.snippet(line)}"
+    end
+
+    # Raises Load::Error if key or symbol length exceeds max_key_length.
+    def check_key(key)
+      return key if key.length <= @limits.max_key_length
+
+      raise Load::Error, "Key too long: #{Text.snippet(key)}"
+    end
+
+    # Truncates and escapes untrusted input for safe error messages.
+    def self.snippet(text)
+      Text.snippet(text)
+    end
+
+    # Unescapes Ruby double-quoted string escape sequences in one pass.
+    def self.unescape(body)
+      Text.unescape(body)
     end
 
     private
+
+    def parse_symbol(line)
+      name = line[1..].delete_suffix(',')
+      check_key(name)
+      name.to_sym
+    end
 
     def match_token(line)
       case line
@@ -249,19 +255,6 @@ module RBON
       when PATTERNS[:string] then parse_string(Regexp.last_match(1))
       else raise Load::Error, "Unsupported Item: #{Text.snippet(line)}"
       end
-    end
-
-    def parse_integer(line)
-      value = line.to_i
-      return value if value.abs <= @limits.max_int
-
-      raise Load::Error, "Out of bounds Integer: #{Text.snippet(line)}"
-    end
-
-    def parse_symbol(line)
-      name = line[1..].delete_suffix(',')
-      check_key(name)
-      name.to_sym
     end
 
     def parse_string(body)
@@ -275,6 +268,13 @@ module RBON
       return unless too_long
 
       raise Load::Error, "Line too long: #{Text.snippet(too_long)}"
+    end
+
+    def parse_integer(line)
+      value = line.to_i
+      return value if value.abs <= @limits.max_int
+
+      raise Load::Error, "Out of bounds Integer: #{Text.snippet(line)}"
     end
   end
 
@@ -299,13 +299,6 @@ module RBON
       )
     /x
 
-    # Reads, validates UTF-8 encoding, strips, and filters comments/blanks.
-    def self.read_lines(io)
-      read_raw(io).map(&:strip).reject { it.empty? || it.start_with?('#') }
-    rescue EncodingError
-      raise Load::Error, 'Invalid UTF-8 input'
-    end
-
     # Truncates and escapes untrusted input for safe error messages.
     def self.snippet(text)
       str = text.to_s
@@ -317,24 +310,12 @@ module RBON
       body.gsub(ESCAPE_PATTERN) { decode(Regexp.last_match) }
     end
 
-    def self.read_raw(io)
-      text = case io
-             when String then io
-             when IO, StringIO then io.read
-             else raise TypeError, "Need IO or String, got #{io.class}."
-             end
-      check_encoding(text).delete_prefix("\uFEFF").lines("\n")
-    end
-    private_class_method :read_raw
-
-    # :reek:FeatureEnvy
-    def self.check_encoding(str)
-      return str.encode(Encoding::UTF_8) if str.ascii_only?
-      return str if str.encoding == Encoding::UTF_8 && str.valid_encoding?
-
+    # Reads, validates UTF-8 encoding, strips, and filters comments/blanks.
+    def self.read_lines(io)
+      read_raw(io).map(&:strip).reject { it.empty? || it.start_with?('#') }
+    rescue EncodingError
       raise Load::Error, 'Invalid UTF-8 input'
     end
-    private_class_method :check_encoding
 
     def self.decode(match)
       char, byte, uchar, points = match.captures
@@ -360,6 +341,25 @@ module RBON
       codes.map { decode_codepoint(it) }.join
     end
     private_class_method :decode_points
+
+    def self.read_raw(io)
+      text = case io
+             when String then io
+             when IO, StringIO then io.read
+             else raise TypeError, "Need IO or String, got #{io.class}."
+             end
+      check_encoding(text).delete_prefix("\uFEFF").lines("\n")
+    end
+    private_class_method :read_raw
+
+    # :reek:FeatureEnvy
+    def self.check_encoding(str)
+      return str.encode(Encoding::UTF_8) if str.ascii_only?
+      return str if str.encoding == Encoding::UTF_8 && str.valid_encoding?
+
+      raise Load::Error, 'Invalid UTF-8 input'
+    end
+    private_class_method :check_encoding
   end
 
   Load::Scalar.private_constant :Text
