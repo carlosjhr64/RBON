@@ -4,6 +4,10 @@ require 'stringio'
 
 module RBON
   # Serializes RBON Items into valid, human-readable Ruby syntax.
+  # rubocop: disable-next Metrics/ClassLength
+  # :reek:TooManyInstanceVariables
+  # :reek:TooManyMethods
+  # :reek:TooManyConstants
   class Dump
     # Raised when an unsupported value, invalid key, or cycle is encountered.
     class Error < StandardError
@@ -11,15 +15,30 @@ module RBON
 
     KEY_PATTERN = /\A[A-Za-z_]\w*[?!]?\z/
     TAB_PATTERN = /\A[ \t]*\z/
-    DEFAULT_MAX_DEPTH = 16
+    DEFAULT_MAX_DEPTH = 14
+    DEFAULT_MAX_LINE_LENGTH = 80
+    DEFAULT_MAX_LINES = 50
+    DEFAULT_MAX_KEY_LENGTH = 16
+    DEFAULT_MAX_INT = (2**31) - 1
 
-    def initialize(tab: '  ', max_depth: DEFAULT_MAX_DEPTH)
+    # rubocop: disable-next Metrics
+    # :reek:LongParameterList
+    def initialize(tab: '  ',
+                   max_depth: DEFAULT_MAX_DEPTH,
+                   max_line_length: DEFAULT_MAX_LINE_LENGTH,
+                   max_lines: DEFAULT_MAX_LINES,
+                   max_key_length: DEFAULT_MAX_KEY_LENGTH,
+                   max_int: DEFAULT_MAX_INT)
       unless tab.is_a?(String) && TAB_PATTERN.match?(tab)
         raise ArgumentError, "Invalid tab: #{tab.inspect}"
       end
 
       @tab = tab
       @max_depth = max_depth
+      @max_line_length = max_line_length
+      @max_lines = max_lines
+      @max_key_length = max_key_length
+      @max_int = max_int
       @io = nil
       @ancestors = Set.new
     end
@@ -42,13 +61,24 @@ module RBON
       @io = nil
     end
 
+    # rubocop: disable-next Style/RedundantArgument
+    # rubocop: disable-next Metrics
     # :reek:FeatureEnvy
+    # :reek:TooManyStatements
     def dump_string(string, indent)
       valid = string.ascii_only? ||
               (string.encoding == Encoding::UTF_8 && string.valid_encoding?)
       raise Error, 'Invalid UTF-8 String' unless valid
 
-      text = string.lines("\n").map(&:inspect).join(" +\n#{indent}")
+      lines = string.lines("\n")
+      if lines.size > @max_lines
+        raise Error, "Too many lines: #{string.inspect[...37]}..."
+      end
+      if (too_long = lines.find { it.chomp("\n").length > @max_line_length })
+        raise Error, "Line too long: #{too_long.inspect[...37]}..."
+      end
+
+      text = lines.map(&:inspect).join(" +\n#{indent}")
       @io.print(text.empty? ? '""' : text)
     end
 
@@ -104,16 +134,19 @@ module RBON
 
     # :reek:FeatureEnvy
     def validate_key(key, label)
-      return if key.is_a?(Symbol) && KEY_PATTERN.match?(key)
+      return if key.is_a?(Symbol) &&
+                KEY_PATTERN.match?(key) &&
+                key.length <= @max_key_length
 
-      raise Error, "Bad #{label} #{key.class}: #{key.inspect}"
+      raise Error, "Bad #{label} #{key.class}: #{key.inspect[...37]}..."
     end
 
     def dump_scalar(object)
       case object
       when Symbol then dump_symbol(object)
       when Float then dump_float(object)
-      when Integer, NilClass, TrueClass, FalseClass
+      when Integer then dump_integer(object)
+      when NilClass, TrueClass, FalseClass
         @io.print(object.inspect)
       else raise Error, "Unsupported class #{object.class}"
       end
@@ -122,6 +155,15 @@ module RBON
     def dump_symbol(symbol)
       validate_key(symbol, 'Symbol')
       @io.print(symbol.inspect)
+    end
+
+    # :reek:DuplicateMethodCall
+    def dump_integer(integer)
+      if integer.abs > @max_int
+        raise Error, "Out of bounds Integer: #{integer.inspect[...37]}..."
+      end
+
+      @io.print(integer.inspect)
     end
 
     def dump_float(float)

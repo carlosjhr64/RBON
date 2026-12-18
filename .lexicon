@@ -2,6 +2,10 @@
 ArgumentError
 Array
 DEFAULT_MAX_DEPTH
+DEFAULT_MAX_INT
+DEFAULT_MAX_KEY_LENGTH
+DEFAULT_MAX_LINES
+DEFAULT_MAX_LINE_LENGTH
 Dump
 ESCAPES
 ESCAPE_PATTERN
@@ -34,6 +38,7 @@ TrueClass
 TypeError
 UTF_8
 VERSION
+abs
 add
 ancestors
 array
@@ -62,6 +67,7 @@ dump_block
 dump_entries
 dump_float
 dump_hash
+dump_integer
 dump_pair
 dump_scalar
 dump_string
@@ -74,6 +80,7 @@ encode
 encoding
 enter_container
 entry
+find
 finite
 first
 float
@@ -106,6 +113,10 @@ map
 match
 match_token
 max_depth
+max_int
+max_key_length
+max_line_length
+max_lines
 message
 new
 object
@@ -155,6 +166,7 @@ to_f
 to_i
 to_s
 to_sym
+too_long
 traverse
 uchar
 unescape
