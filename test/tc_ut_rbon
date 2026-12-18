@@ -25,6 +25,8 @@ class TestUtRBON < Test::Unit::TestCase
     assert_equal "42\n", io.string
     assert_equal "[\n\t1\n]\n", RBON.dump([1], tab: "\t")
     assert_raise(RBON::Dump::Error) { RBON.dump([[1]], max_depth: 1) }
+    assert_raise(RBON::Dump::Error) { RBON.dump(10, max_int: 5) }
+    assert_raise(ArgumentError) { RBON.dump(1, bogus_limit: 1) }
   end
 
   def test_class_load
@@ -32,6 +34,8 @@ class TestUtRBON < Test::Unit::TestCase
     assert_equal({ key: [1, true, nil] }, RBON.load(rbon))
     assert_equal 42, RBON.load(StringIO.new("42\n"))
     assert_raise(RBON::Load::Error) { RBON.load("[\n  []\n]\n", max_depth: 1) }
+    assert_raise(RBON::Load::Error) { RBON.load("10\n", max_int: 5) }
+    assert_raise(ArgumentError) { RBON.load("1\n", bogus_limit: 1) }
   end
 
   def test_round_trip

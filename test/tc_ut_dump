@@ -84,35 +84,73 @@ class TestUtDump < Test::Unit::TestCase
   end
 
   def test_dump_invalid_keys_and_symbols
-    assert_raise(RBON::Dump::Error) { @dumper.dump({ 'str' => 1 }) }
-    assert_raise(RBON::Dump::Error) { @dumper.dump({ "ok\nbad": 1 }) }
-    assert_raise(RBON::Dump::Error) { @dumper.dump(:'bad sym') }
-    assert_raise(RBON::Dump::Error) { @dumper.dump(:'') }
-  end
-
-  def test_dump_digit_leading_symbols_rejected
-    assert_raise(RBON::Dump::Error) { @dumper.dump(:'123') }
-    assert_raise(RBON::Dump::Error) { @dumper.dump({ '123': 1 }) }
-    assert_raise(RBON::Dump::Error) { @dumper.dump({ '0foo': 1 }) }
+    [{ 'str' => 1 }, { "ok\nbad": 1 }, :'bad sym', :'',
+     :'123', { '123': 1 }, { '0foo': 1 }].each do |bad|
+      assert_raise(RBON::Dump::Error) { @dumper.dump(bad) }
+    end
   end
 
   def test_dump_non_utf8_strings_rejected
-    bad = [
-      "\xFF".b,
-      'é'.encode(Encoding::ISO_8859_1),
-      "\xFF".dup.force_encoding(Encoding::UTF_8),
-      'hello'.encode(Encoding::UTF_16BE)
-    ]
-    bad.each { |str| assert_raise(RBON::Dump::Error) { @dumper.dump(str) } }
+    ["\xFF".b, 'é'.encode(Encoding::ISO_8859_1),
+     "\xFF".dup.force_encoding(Encoding::UTF_8),
+     'hello'.encode(Encoding::UTF_16BE)].each do |str|
+      assert_raise(RBON::Dump::Error) { @dumper.dump(str) }
+    end
+  end
+end
+
+# Limit unit tests for RBON::Dump.
+class TestUtDumpLimits < Test::Unit::TestCase
+  def setup
+    @dumper = RBON::Dump.new
   end
 
-  def test_dump_max_depth
+  def test_max_depth
     dumper = RBON::Dump.new(max_depth: 2)
     assert_equal "[\n  []\n]\n", dumper.dump([[]])
     assert_raise(RBON::Dump::Error) { dumper.dump([[[]]]) }
     assert_equal "1\n", RBON::Dump.new(max_depth: 0).dump(1)
     assert_raise(RBON::Dump::Error) { RBON::Dump.new(max_depth: 0).dump([]) }
-    deep = 17.times.reduce(1) { |acc, _| [acc] }
-    assert_raise(RBON::Dump::Error) { @dumper.dump(deep) }
+  end
+
+  def test_default_max_depth
+    ok = 10.times.reduce(1) { |acc, _| [acc] }
+    assert_nothing_raised { @dumper.dump(ok) }
+    assert_raise(RBON::Dump::Error) { @dumper.dump([ok]) }
+  end
+
+  def test_string_limits
+    assert_nothing_raised { @dumper.dump('a' * 80) }
+    assert_raise(RBON::Dump::Error) { @dumper.dump('a' * 81) }
+    assert_nothing_raised { @dumper.dump("a\n" * 50) }
+    assert_raise(RBON::Dump::Error) { @dumper.dump("a\n" * 51) }
+  end
+
+  def test_custom_string_limits
+    dumper = RBON::Dump.new(max_line_length: 4, max_lines: 2)
+    assert_equal "\"abcd\\n\" +\n\"ef\"\n", dumper.dump("abcd\nef")
+    assert_raise(RBON::Dump::Error) { dumper.dump('abcde') }
+    assert_raise(RBON::Dump::Error) { dumper.dump("a\nb\nc") }
+  end
+
+  def test_key_limits
+    ok = ('a' * 24).to_sym
+    bad = ('a' * 25).to_sym
+    assert_nothing_raised { @dumper.dump({ ok => ok }) }
+    assert_raise(RBON::Dump::Error) { @dumper.dump(bad) }
+    assert_raise(RBON::Dump::Error) { @dumper.dump({ bad => 1 }) }
+  end
+
+  def test_int_limits
+    max = (2**31) - 1
+    assert_nothing_raised { @dumper.dump([max, -max]) }
+    assert_raise(RBON::Dump::Error) { @dumper.dump(max + 1) }
+    assert_raise(RBON::Dump::Error) { @dumper.dump(-(max + 1)) }
+  end
+
+  def test_huge_int_and_unknown_limit
+    err = assert_raise(RBON::Dump::Error) { @dumper.dump(10**100) }
+    assert_operator err.message.length, :<=, 80
+    assert_raise(ArgumentError) { RBON::Dump.new(unknown: 1) }
   end
 end
