@@ -160,8 +160,9 @@ load back.
 
 Both `RBON::Dump::DEFAULTS` and
 `RBON::Load::DEFAULTS` enforce the same
-default limits, keeping RBON files bounded
-and comfortable to edit in a terminal:
+default limits on nesting, keys, integers,
+and string content (sized for a 132x60
+terminal editor):
 
 * `max_depth: 10` -- how many Arrays and
   Hashes may nest, counted the same way on
@@ -177,9 +178,9 @@ and comfortable to edit in a terminal:
 * `max_int: (2**31) - 1` -- maximum absolute
   value for an Integer (`±2_147_483_647`).
 
-Correctly sizing these limits (and any overall
-file-size limit) is left to the programmer or
-application: raise them if your data needs
+Correctly sizing these limits (as well as
+container breadth and overall file size) is
+left to the programmer or application: raise them if your data needs
 more room, but know that a very large
 `max_depth:` hands the limit back to Ruby's
 own stack, where the failure is
