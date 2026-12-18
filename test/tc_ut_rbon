@@ -42,4 +42,32 @@ class TestUtRBON < Test::Unit::TestCase
     data = { name: 'RBON', nums: [-1, 0, 2.5], flags: [true, false, nil] }
     assert_equal data, RBON.load(RBON.dump(data))
   end
+
+  def test_defaults_match
+    assert_equal RBON::Dump::DEFAULTS, RBON::Load::DEFAULTS
+  end
+
+  def test_reentrant_dump
+    dumper = RBON::Dump.new
+    inner = nil
+    io = StringIO.new
+    io.define_singleton_method(:print) do |text|
+      inner ||= dumper.dump([99])
+      super(text)
+    end
+    assert_equal "[\n  1\n]\n", dumper.dump([1], io: io)
+    assert_equal "[\n  99\n]\n", inner
+  end
+
+  def test_thread_safe_instances
+    dumper = RBON::Dump.new
+    loader = RBON::Load.new
+    threads = Array.new(8) do |idx|
+      Thread.new do
+        data = { id: idx, list: [idx, "t#{idx}"] }
+        20.times { assert_equal data, loader.load(dumper.dump(data)) }
+      end
+    end
+    threads.each(&:join)
+  end
 end
