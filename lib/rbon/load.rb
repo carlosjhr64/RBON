@@ -151,6 +151,8 @@ module RBON
   # Validates RBON limits and parses single-line scalar tokens.
   # rubocop:disable-next Style/ClassAndModuleChildren
   class Load::Scalar
+    MAX_FLOAT_LENGTH = 40
+
     # Immutable container for RBON::Load validation limits.
     Limits = Data.define(
       :max_depth, :max_line_length, :max_lines, :max_key_length, :max_int
@@ -214,12 +216,12 @@ module RBON
       raise Load::Error, "Too many lines: #{Text.snippet(sample)}"
     end
 
-    # Parses a float literal and rejects overflow to Infinity.
+    # Parses a float literal and rejects overly long or non-finite values.
     def self.parse_float(line)
-      value = line.to_f
+      value = line.length <= MAX_FLOAT_LENGTH ? line.to_f : Float::INFINITY
       return value if value.finite?
 
-      raise Load::Error, "Non-finite Float: #{Text.snippet(line)}"
+      raise Load::Error, "Invalid Float: #{Text.snippet(line)}"
     end
 
     # Raises Load::Error if key or symbol length exceeds max_key_length.
@@ -271,8 +273,11 @@ module RBON
     end
 
     def parse_integer(line)
-      value = line.to_i
-      return value if value.abs <= @limits.max_int
+      max = @limits.max_int
+      if line.length <= max.to_s.length + 2
+        value = line.to_i
+        return value if value.abs <= max
+      end
 
       raise Load::Error, "Out of bounds Integer: #{Text.snippet(line)}"
     end

@@ -12,6 +12,7 @@ Error
 FalseClass
 Float
 Hash
+INFINITY
 IO
 IOPrint
 Integer
@@ -19,6 +20,7 @@ KEY_PATTERN
 LITERALS
 Limits
 Load
+MAX_FLOAT_LENGTH
 MAX_SNIPPET
 NilClass
 PATTERNS
@@ -127,6 +129,7 @@ load
 map
 match
 match_token
+max
 max_depth
 max_int
 max_key_length

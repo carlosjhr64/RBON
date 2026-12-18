@@ -155,6 +155,13 @@ class TestUtLoadLimits < Test::Unit::TestCase
     assert_raise(RBON::Load::Error) { @loader.load((-(max + 1)).to_s) }
   end
 
+  def test_long_numeric_tokens_rejected
+    ["1.#{'0' * 100_000}1", "1.0e#{'0' * 100_000}", '9' * 100_000].each do |num|
+      err = assert_raise(RBON::Load::Error) { @loader.load(num) }
+      assert_operator err.message.length, :<=, 80
+    end
+  end
+
   def test_unknown_limit
     assert_raise(ArgumentError) { RBON::Load.new(unknown: 1) }
   end
