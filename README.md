@@ -47,7 +47,7 @@ ITEMS = {
   ],
 }
 
-# RBON::Dump.new(String tab:'  ', Integer max_depth:16)
+# RBON::Dump.new(tab: '  ', **RBON::Dump::DEFAULTS)
 dumper = RBON::Dump.new
 
 # Key   = (Symbol=~/\A[A-Za-z_]\w*[?!]?\z/)
@@ -64,7 +64,7 @@ unsafe = eval dump
 ITEMS == unsafe #=> true
 
 # But don't eval an untrusted RBON dump, load it in RBON instead:
-# RBON::Load.new(Integer max_depth:16)
+# RBON::Load.new(**RBON::Load::DEFAULTS)
 loader = RBON::Load.new
 
 # RBON::Load#load((IO | String) io) => Items
@@ -141,16 +141,16 @@ though Ruby would accept them.
 
 ## OPTIONS:
 
-`RBON.dump` takes `io:`, `tab:`, and
-`max_depth:`; `RBON.load` takes `max_depth:`.
-If you would rather reuse an instance,
-`RBON::Dump.new` takes `tab:` and `max_depth:`
-(with `io:` passed to `#dump`), and
-`RBON::Load.new` takes `max_depth:`. Dumping
-to a `StringIO` returns the String; dumping
-to any other IO writes to it and returns
-`nil`. Loading accepts a String, an IO, or a
-StringIO.
+`RBON.dump` takes `io:`, `tab:`, and limit
+keywords; `RBON.load` takes the same limit
+keywords. If you would rather reuse an
+instance, `RBON::Dump.new` takes `tab:` and
+limit keywords (with `io:` passed to `#dump`),
+and `RBON::Load.new` takes the limit keywords.
+Dumping to a `StringIO` returns the String;
+dumping to any other IO writes to it and
+returns `nil`. Loading accepts a String, an
+IO, or a StringIO.
 
 `tab:` is the indent, two spaces by default.
 It must be spaces or tabs, and anything else
@@ -158,18 +158,31 @@ raises `ArgumentError`, because a creative
 indent could produce a file that does not
 load back.
 
-`max_depth:` is how many Arrays and Hashes
-may nest, 16 by default, counted the same
-way on dump and load and including empty
-containers. Scalars do not count. Sixteen is
-more nesting than a config file has any
-business with, and it keeps a hostile or
-runaway file from exhausting the stack.
-Correctly setting it is delegated to the
-programmer or the application: raise it if
-your data really nests deeper, but know that
-a very large value hands the limit back to
-Ruby's own stack, where the failure is
+Both `RBON::Dump::DEFAULTS` and
+`RBON::Load::DEFAULTS` enforce the same
+default limits, keeping RBON files bounded
+and comfortable to edit in a terminal:
+
+* `max_depth: 10` -- how many Arrays and
+  Hashes may nest, counted the same way on
+  dump and load and including empty
+  containers. Scalars do not count.
+* `max_line_length: 80` -- maximum characters
+  per line within a String (excluding `\n`).
+* `max_lines: 50` -- maximum lines within a
+  String (and maximum `"..." +` segments on
+  load).
+* `max_key_length: 24` -- maximum characters
+  in a Hash key or Symbol value.
+* `max_int: (2**31) - 1` -- maximum absolute
+  value for an Integer (`±2_147_483_647`).
+
+Correctly sizing these limits (and any overall
+file-size limit) is left to the programmer or
+application: raise them if your data needs
+more room, but know that a very large
+`max_depth:` hands the limit back to Ruby's
+own stack, where the failure is
 `SystemStackError` rather than an RBON error.
 
 ## ERRORS:
@@ -184,11 +197,12 @@ own.
 Dump rejects unsupported classes, keys and
 Symbols outside the pattern, non-UTF-8
 strings, non-finite Floats, circular
-references, and nesting past `max_depth`.
+references, and values exceeding any limit.
 Load rejects anything outside the format
-above, plus unclosed containers, trailing
-lines after the root value, and input that
-is not UTF-8. A bad `tab:` raises
+above, values exceeding any limit, unclosed
+containers, trailing lines after the root
+value, and input that is not UTF-8. A bad
+`tab:` or unknown option keyword raises
 `ArgumentError`, and loading something that
 is not a String or an IO raises `TypeError`.
 
@@ -200,12 +214,11 @@ and loads back plain, a Hash default is not
 kept, and a substructure shared in two places
 is written out twice and comes back as two
 objects. Cycles are an error rather than a
-hang. A `Dump` instance streams to its IO as
-it walks, so an unsupported value deep in a
-Hash leaves a partial dump behind, and one
-instance is not meant to be shared across
-threads; `RBON.dump` builds a fresh one per
-call.
+hang. Configured `Dump` and `Load` instances
+are stateless and reusable across calls,
+though dumping streams to its IO as it walks,
+so an error deep in a Hash leaves partial
+output behind in that IO.
 
 ## LICENSE:
 
