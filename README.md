@@ -1,6 +1,6 @@
 # RBON
 
-* [VERSION 1.0.261217](https://github.com/carlosjhr64/rbon/releases)
+* [VERSION 1.0.261218](https://github.com/carlosjhr64/rbon/releases)
 * [github](https://www.github.com/carlosjhr64/rbon)
 * [rubygems](https://rubygems.org/gems/rbon)
 

@@ -1,11 +1,11 @@
 Gem::Specification.new do |s|
   ## INFO ##
   s.name     = 'rbon'
-  s.version  = '1.0.261217'
+  s.version  = '1.0.261218'
   s.homepage = 'https://github.com/carlosjhr64/rbon'
   s.author   = 'CarlosJHR64'
   s.email    = 'carlosjhr64@gmail.com'
-  s.date     = '2026-12-17'
+  s.date     = '2026-12-18'
   s.licenses = ['MIT']
   ## DESCRIPTION ##
   s.summary  = <<~SUMMARY
