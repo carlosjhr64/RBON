@@ -11,10 +11,10 @@ module RBON
     end
 
     DEFAULTS = {
-      max_depth: 14,
+      max_depth: 10,
       max_line_length: 80,
       max_lines: 50,
-      max_key_length: 16,
+      max_key_length: 24,
       max_int: (2**31) - 1
     }.freeze
 
